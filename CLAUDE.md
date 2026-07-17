@@ -24,14 +24,14 @@ Businesses activate reusable AI Employees based on the job they need performed.
 
 Initial AI Employees:
 
-1. Customer Enquiry AI
-2. Appointment AI
-3. Email Enquiry AI
-4. Review Management AI
+1. Customer Support AI
+2. Lead Generation AI
+3. Appointment AI
+4. Review AI
 5. Lead Recovery AI
-6. WhatsApp AI
-7. Phone AI
-8. Marketing Campaign AI
+6. Marketing Campaign AI
+
+Each employee is defined solely by the business responsibility it performs — never by a channel. Website, WhatsApp, Phone, and Email are channels (see below), not employee roles.
 
 ## Important product distinction
 
@@ -92,10 +92,10 @@ Appointment AI may work through:
 ## First working customer journey
 
 Website visitor
-→ Customer Enquiry AI
+→ Customer Support AI
 → approved business knowledge
 → conversation stored
-→ lead captured
+→ Lead Generation AI captures the lead
 → appointment intent identified
 → Appointment AI collects details
 → appointment request created
@@ -112,10 +112,22 @@ Build in controlled stages:
 3. Shared dashboard shell
 4. AI Employee catalogue
 5. Knowledge system
-6. Customer Enquiry AI
-7. Lead capture
+6. Customer Support AI
+7. Lead Generation AI
 8. Appointment AI
 9. Email notifications
 10. Analytics and testing
 
-Do not build Phone AI, WhatsApp AI, Review AI, Campaign AI or billing until the first customer journey works.
+Do not build Review AI, Lead Recovery AI, Marketing Campaign AI, WhatsApp/Phone channel integrations, the Marketplace, Industry Operating Systems, or billing until the first customer journey works.
+
+## Required reading before coding
+
+Every session must read these documents, in this order, before writing or modifying any application code:
+
+1. [docs/00-START-HERE.md](docs/00-START-HERE.md)
+2. [docs/03-Architecture.md](docs/03-Architecture.md)
+3. [docs/16-Roadmap.md](docs/16-Roadmap.md)
+4. [docs/17-Sprints.md](docs/17-Sprints.md)
+5. [docs/20-Decisions.md](docs/20-Decisions.md)
+
+If anything in `docs/` conflicts with this file, this file wins — but treat a conflict as a sign the docs need correcting, and fix it there rather than re-deriving the rule ad hoc.
