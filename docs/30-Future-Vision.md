@@ -4,9 +4,9 @@
 > **Scope:** Ideas beyond the v1 journey and its immediate follow-ons. Nearer-term speculative ideas belong in [23-Ideas.md](23-Ideas.md); committed sequencing belongs in [16-Roadmap.md](16-Roadmap.md).
 > **Status:** Not scheduled or committed. Promote an item to [21-Missing-Features.md](21-Missing-Features.md) or the roadmap only when there's a real decision to build it, and log that decision in [20-Decisions.md](20-Decisions.md).
 
-## Beyond the initial six employees
+## Beyond the initial seven employees
 
-The employee catalogue ([05-AI-Employees.md](05-AI-Employees.md)) is a starting roster, not a ceiling. As the responsibility/channel model ([02-Core-Principles.md](02-Core-Principles.md) rule 3) proves out, new employees can be added for responsibilities not yet covered (e.g., onboarding/intake, scheduling changes/cancellations, upsell/cross-sell, internal operations support) without changing the platform's architecture.
+The employee catalogue ([05-AI-Employees.md](05-AI-Employees.md)) is a starting roster, not a ceiling. As the responsibility/channel model ([02-Core-Principles.md](02-Core-Principles.md) rule 3) proves out, new employees can be added — within existing business-function categories (Sales, Operations, Customer Experience, Marketing, Knowledge) or future ones (HR, Finance, Compliance — see [07-Marketplace.md](07-Marketplace.md)) — for responsibilities not yet covered (e.g., onboarding/intake, scheduling changes/cancellations, upsell/cross-sell, internal operations support) without changing the platform's architecture.
 
 ## A true marketplace
 

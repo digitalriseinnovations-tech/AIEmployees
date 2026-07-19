@@ -10,12 +10,12 @@ These are the primary navigation modules of the shared dashboard. Every business
 |---|---|
 | **Overview** | At-a-glance summary of workforce activity: recent conversations, open leads, upcoming appointments, and any items needing human attention. |
 | **AI Employees** | Browse the employee catalogue, activate/pause/configure instances — the business's workforce roster. See [06-AI-Workforce.md](06-AI-Workforce.md). |
-| **Knowledge** | The approved source of truth AI Employees draw from to answer questions — documents, FAQs, policies. Content here must be business-approved before an employee can use it live. |
+| **Knowledge** | The approved source of truth AI Employees draw from to answer questions — documents, FAQs, policies — retrieved via the Knowledge Engine. Content here must be business-approved before an employee can use it live. Once activated, Knowledge Governance AI surfaces its suggested gaps/updates here for human approval. |
 | **Channels** | Connect and manage channel adapters (Website widget, WhatsApp number, phone line, email inbox, social accounts) and bind them to employees. See [04-Channels.md](04-Channels.md). |
 | **Conversations** | Every interaction an AI Employee has had with a customer, across every channel, including escalations to humans. |
 | **Leads** | Captured prospects — who they are, which conversation/employee generated them, and their status. |
 | **Appointments** | Requested and confirmed appointments, created by Appointment AI or a human. |
-| **Reviews** | Review requests sent and reviews received/monitored by Review AI. |
+| **Reviews** | Review requests sent and reviews received/monitored by Review Management AI. |
 | **Automations** | Configuration and logs for automated actions and workflows (e.g., n8n-backed flows) that aren't tied to a single conversation. |
 | **Analytics** | Aggregated metrics across employees, channels, leads, and appointments — conversion, response time, escalation rate. |
 | **Team** | Human users of the dashboard for this business, their roles, and permissions. Not to be confused with the AI Workforce — see [06-AI-Workforce.md](06-AI-Workforce.md). |

@@ -2,7 +2,7 @@
 
 > **Purpose:** Orient any new contributor (human or AI) to this documentation set, the current phase, and what must be read before writing code.
 > **Scope:** Navigation and current-state summary only — it does not restate rules that live elsewhere; it points to them.
-> **Status:** Active — this is the entry point for every session. Keep "Current phase" and "Current priority" below accurate; update them whenever a sprint in [17-Sprints.md](17-Sprints.md) changes status.
+> **Status:** Active — this is the entry point for every session. Current architecture: **Blueprint v1.1** (see [20-Decisions.md](20-Decisions.md)). Keep "Current phase" and "Current priority" below accurate; update them whenever a sprint in [17-Sprints.md](17-Sprints.md) changes status.
 
 Welcome to the **Digital Rise AI Employees** documentation set. This `docs/` folder is the single source of truth for product vision, architecture, and process. Read this file first.
 
@@ -47,8 +47,8 @@ Per `CLAUDE.md`'s "Required reading before coding" section, every session must r
 
 1. [01-Vision.md](01-Vision.md) — why this exists
 2. [02-Core-Principles.md](02-Core-Principles.md) — what can never be violated
-3. [03-Architecture.md](03-Architecture.md) — the six-layer model: Infrastructure Engines → Channels → AI Employees → AI Workforce → Marketplace → Industry Operating Systems
-4. [04-Channels.md](04-Channels.md) and [05-AI-Employees.md](05-AI-Employees.md) — the channel/employee distinction and the current six-employee catalogue
+3. [03-Architecture.md](03-Architecture.md) — the six-layer model: AI Core Platform → Channels → AI Employees → AI Workforce → Marketplace → Industry Operating Systems
+4. [04-Channels.md](04-Channels.md) and [05-AI-Employees.md](05-AI-Employees.md) — the channel/employee distinction and the current seven-employee catalogue
 5. [16-Roadmap.md](16-Roadmap.md) and [17-Sprints.md](17-Sprints.md) — what's being built now
 6. [20-Decisions.md](20-Decisions.md) — the accumulated decisions that refine everything above
 

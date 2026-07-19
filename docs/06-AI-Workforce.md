@@ -23,7 +23,7 @@ A business's **AI Workforce** is the set of AI Employee instances it has activat
 
 ## Workforce composition over time
 
-Early in a business's lifecycle, the workforce might just be Customer Support AI + Lead Generation AI + Appointment AI on Website. As the business grows, it adds Review AI, then Lead Recovery AI, then Marketing Campaign AI, and so on — each hire is incremental and independent, never a forced bundle.
+Early in a business's lifecycle, the workforce might just be Customer Support AI + Lead Generation AI + Appointment AI on Website, Email, WhatsApp, and Phone. As the business grows, it adds Review Management AI, then Lead Recovery AI, then Marketing Campaign AI, then Knowledge Governance AI, and so on — each hire is incremental and independent, never a forced bundle. See [05-AI-Employees.md](05-AI-Employees.md) for the full catalogue and its business-function categories.
 
 ## Relationship to industries and the marketplace
 

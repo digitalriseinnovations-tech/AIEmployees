@@ -52,8 +52,8 @@ This file is a living tracker. Update it as sprints start, finish, or get re-sco
 
 **Status:** Not started
 **Roadmap phase:** 6
-**Goal:** Live website chat answering from approved knowledge, storing conversations.
-**Exit criteria:** A real website visitor conversation is answered correctly and appears in Conversations.
+**Goal:** Live chat answering from approved knowledge, storing conversations, across all four v1 channel adapters (Website, Email, WhatsApp, Phone — see [04-Channels.md](04-Channels.md)).
+**Exit criteria:** A real website visitor conversation is answered correctly and appears in Conversations; Email, WhatsApp, and Phone adapters exist and route to the same employee (may land after the Website path if sequenced within the sprint, but are not deferred to a later sprint).
 
 ## Sprint 7 — Lead Generation AI
 

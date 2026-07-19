@@ -22,16 +22,26 @@ Digital Rise is an AI Workforce Platform.
 
 Businesses activate reusable AI Employees based on the job they need performed.
 
-Initial AI Employees:
+Initial AI Employees, grouped by business function:
 
-1. Customer Support AI
-2. Lead Generation AI
+Sales
+1. Lead Generation AI
+2. Lead Recovery AI
+
+Operations
 3. Appointment AI
-4. Review AI
-5. Lead Recovery AI
+
+Customer Experience
+4. Customer Support AI
+5. Review Management AI
+
+Marketing
 6. Marketing Campaign AI
 
-Each employee is defined solely by the business responsibility it performs — never by a channel. Website, WhatsApp, Phone, and Email are channels (see below), not employee roles.
+Knowledge
+7. Knowledge Governance AI
+
+Each employee is defined solely by the business responsibility it performs — never by a channel. Website, WhatsApp, Phone, and Email are channels (see below), not employee roles. Reusable internal capabilities/tools/workflows an employee uses to do its job are implementation detail — never a public architecture layer, never independently installable.
 
 ## Important product distinction
 
@@ -39,14 +49,22 @@ An AI Employee is defined by its responsibility.
 
 A channel is where the employee works.
 
-Channels include:
+V1 channels:
 
 - Website
-- Mobile application
 - Email
 - WhatsApp
 - Phone
-- Social media
+
+Deferred channels (built after the first customer journey works):
+
+- SMS
+- Instagram
+- Facebook Messenger
+- Google Business
+- Mobile application surfaces
+
+Use specific platform adapters, not a single generic social-media adapter. The channel model must stay extensible so future adapters can be added without changing the employee model.
 
 One AI Employee may operate through multiple channels.
 
@@ -84,7 +102,8 @@ Appointment AI may work through:
 - Industries must be optional packages and configurations
 - One shared platform for every industry
 - External actions must use secure backend routes or n8n
-- Every automated action must be logged
+- Workflow Engine decides what happens next (sequencing, conditions, approvals, human handoff); Automation Engine executes the already-approved external action — never merge the two
+- Every automated action, employee action, and workflow transition must be logged
 - Human escalation must be supported
 - Integrations must support test and production modes
 - API secrets must never be returned to the browser
@@ -118,7 +137,9 @@ Build in controlled stages:
 9. Email notifications
 10. Analytics and testing
 
-Do not build Review AI, Lead Recovery AI, Marketing Campaign AI, WhatsApp/Phone channel integrations, the Marketplace, Industry Operating Systems, or billing until the first customer journey works.
+Website, Email, WhatsApp, and Phone are all v1-scope channels — build them alongside Customer Support AI, not after it.
+
+Do not build Review Management AI, Lead Recovery AI, Marketing Campaign AI, Knowledge Governance AI, deferred channel adapters (SMS, Instagram, Facebook Messenger, Google Business, mobile application surfaces), the Marketplace, Industry Operating Systems, or billing until the first customer journey works.
 
 ## Required reading before coding
 

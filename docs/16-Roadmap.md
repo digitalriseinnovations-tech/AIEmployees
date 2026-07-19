@@ -2,11 +2,13 @@
 
 > **Purpose:** Define the v1 milestone, the phased build sequence to reach it, and what comes after — in the correct order.
 > **Scope:** Sequencing and scope decisions only. Concrete sprint breakdown lives in [17-Sprints.md](17-Sprints.md); the six-layer architecture those phases build lives in [03-Architecture.md](03-Architecture.md).
-> **Status:** Active — this is the current source of truth for what gets built next. Nothing described here is implemented yet.
+> **Status:** Active — frozen as part of Blueprint v1.1 ([20-Decisions.md](20-Decisions.md)). This is the current source of truth for what gets built next. Nothing described here is implemented yet.
 
 ## Guiding constraint
 
-Per [`CLAUDE.md`](../CLAUDE.md), Review AI, Lead Recovery AI, Marketing Campaign AI, WhatsApp/Phone channel integrations, the Marketplace, Industry Operating Systems, and billing are explicitly **out of scope** until the first customer journey below works end to end. Do not pull these forward regardless of how tempting a shortcut looks.
+Per [`CLAUDE.md`](../CLAUDE.md), Review Management AI, Lead Recovery AI, Marketing Campaign AI, Knowledge Governance AI, the deferred channel adapters (SMS, Instagram, Facebook Messenger, Google Business, mobile application surfaces), the Marketplace, Industry Operating Systems, and billing are explicitly **out of scope** until the first customer journey below works end to end. Do not pull these forward regardless of how tempting a shortcut looks.
+
+Website, Email, WhatsApp, and Phone are **all** v1-scope channels — they are not staggered. See [04-Channels.md](04-Channels.md).
 
 ## The first customer journey (the v1 milestone)
 
@@ -24,6 +26,8 @@ Website visitor
    → conversation, lead, and appointment visible in the dashboard
 ```
 
+Website is the illustrative example channel for this walkthrough; the same journey must also work when the customer reaches out over Email, WhatsApp, or Phone instead, since all four are v1-scope channels bound to the same employees.
+
 Everything on the roadmap before this milestone exists to make this journey real; everything after it builds outward from a working core.
 
 ## Phased development sequence
@@ -33,7 +37,7 @@ Everything on the roadmap before this milestone exists to make this journey real
 3. **Shared dashboard shell** — see [09-Platform-Modules.md](09-Platform-Modules.md)
 4. **AI Employee catalogue** — see [05-AI-Employees.md](05-AI-Employees.md)
 5. **Knowledge system** — see [09-Platform-Modules.md](09-Platform-Modules.md)
-6. **Customer Support AI**
+6. **Customer Support AI** — including the Website, Email, WhatsApp, and Phone adapters it needs
 7. **Lead Generation AI**
 8. **Appointment AI**
 9. **Email notifications**
@@ -43,10 +47,10 @@ Everything on the roadmap before this milestone exists to make this journey real
 
 Once the first journey works and is stable in production, build outward in this order:
 
-1. **Marketplace** (see [07-Marketplace.md](07-Marketplace.md)) — the discovery/distribution mechanism and stable employee-template contract.
+1. **Marketplace** (see [07-Marketplace.md](07-Marketplace.md)) — the discovery/distribution mechanism, business-function category browsing, and stable employee-template contract.
 2. **Industry Operating Systems** (see [08-Operating-Systems.md](08-Operating-Systems.md)) — packaged industry configurations, built on top of the Marketplace mechanism from step 1.
-3. **Additional channels**: WhatsApp, Phone (see [04-Channels.md](04-Channels.md))
-4. **Additional employees**: Review AI, Lead Recovery AI, Marketing Campaign AI (see [05-AI-Employees.md](05-AI-Employees.md))
+3. **Additional channel adapters**: SMS, Instagram, Facebook Messenger, Google Business, mobile application surfaces (see [04-Channels.md](04-Channels.md))
+4. **Additional employees**: Review Management AI, Lead Recovery AI, Marketing Campaign AI, Knowledge Governance AI (see [05-AI-Employees.md](05-AI-Employees.md))
 5. **Billing**
 
 The Marketplace must come before Industry Operating Systems because an Industry Operating System is packaged and distributed *using* the Marketplace mechanism — see [03-Architecture.md](03-Architecture.md) (layers 5–6) and [20-Decisions.md](20-Decisions.md).

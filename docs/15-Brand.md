@@ -26,7 +26,7 @@ Direct, competent, and calm — like describing a capable new hire, not hyping "
 
 ## Naming conventions for employees
 
-Employee names follow a `[Responsibility] AI` pattern (Customer Support AI, Lead Generation AI, Appointment AI, Review AI, Lead Recovery AI, Marketing Campaign AI — see [05-AI-Employees.md](05-AI-Employees.md)). A channel word (Website, WhatsApp, Phone, Email, Social) must never appear in an employee name — see [02-Core-Principles.md](02-Core-Principles.md) rule 3. Keep new employees consistent with this pattern rather than inventing personified names (no "Ava," "Max," etc.) unless a deliberate brand decision changes this — record such a decision in [20-Decisions.md](20-Decisions.md).
+Employee names follow a `[Responsibility] AI` pattern (Lead Generation AI, Lead Recovery AI, Appointment AI, Customer Support AI, Review Management AI, Marketing Campaign AI, Knowledge Governance AI — see [05-AI-Employees.md](05-AI-Employees.md)). A channel word (Website, WhatsApp, Phone, Email, Instagram, etc.) must never appear in an employee name, and neither should an internal capability/skill name — see [02-Core-Principles.md](02-Core-Principles.md) rule 3. Keep new employees consistent with this pattern rather than inventing personified names (no "Ava," "Max," etc.) unless a deliberate brand decision changes this — record such a decision in [20-Decisions.md](20-Decisions.md).
 
 ## Relationship to marketing site
 

@@ -14,9 +14,11 @@ This is a new, independent application. Never read, import, refactor, or share c
 
 There is exactly one codebase and one dashboard. Industry differences (daycare, salon, clinic, gym, etc.) are expressed as **optional packages and configuration**, never as separate apps, separate tables-per-industry, or hard-coded conditionals like `if (industry === 'daycare')` in core platform logic.
 
-## 3. An AI Employee is a responsibility, not a channel
+## 3. An AI Employee is a responsibility, not a channel — and not a skill
 
-Employees (Customer Support AI, Appointment AI, etc.) are defined by the job they do. Channels (Website, WhatsApp, Phone, Email, Social) are where that job gets performed. One employee can work across many channels; a channel is never owned by a single employee. See [04-Channels.md](04-Channels.md) and [05-AI-Employees.md](05-AI-Employees.md).
+Employees (Customer Support AI, Appointment AI, etc.) are defined by the job they do. Channels (Website, Email, WhatsApp, Phone, and future adapters) are where that job gets performed. One employee can work across many channels; a channel is never owned by a single employee. See [04-Channels.md](04-Channels.md) and [05-AI-Employees.md](05-AI-Employees.md).
+
+An employee is also the *smallest* independently installable unit — reusable internal capabilities, tools, or workflow steps an employee uses to do its job are implementation detail, documented (if at all) inside that employee's own technical model. They must never be exposed as a separate public architecture layer, never independently installable, and never a standalone Marketplace listing. See [03-Architecture.md](03-Architecture.md) and [20-Decisions.md](20-Decisions.md).
 
 ## 4. Strict multi-tenancy
 
