@@ -2,11 +2,11 @@
 
 > **Purpose:** Capture the intended deployment target, environment separation, and secret-handling rules for releases.
 > **Scope:** Hosting/environment/release-process conventions. Does not cover release sign-off criteria ([24-Release-Checklist.md](24-Release-Checklist.md)) or integration-level secrets ([25-Integrations.md](25-Integrations.md)).
-> **Status:** Not yet deployed anywhere beyond local development. This document captures the intended target, per the Next.js/Vercel-oriented scaffold already in the repo.
+> **Status:** Hosting target ratified — **Vercel** (see [20-Decisions.md](20-Decisions.md), 2026-07-20) — but not yet deployed anywhere beyond local development.
 
 ## Target platform
 
-The app is a Next.js application (`create-next-app` scaffold, see [03-Architecture.md](03-Architecture.md)); the natural deployment target is **Vercel**, as reflected in the project's own `README.md`. Confirm and record this as a formal decision in [20-Decisions.md](20-Decisions.md) once infrastructure work actually begins — don't assume it silently.
+The app is a Next.js application (`create-next-app` scaffold, see [03-Architecture.md](03-Architecture.md)) deployed on **Vercel**, decided in [20-Decisions.md](20-Decisions.md) (2026-07-20) alongside Supabase (database/auth/storage) and Resend (email).
 
 ## Environments
 

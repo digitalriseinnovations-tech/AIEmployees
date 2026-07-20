@@ -2,7 +2,7 @@
 
 > **Purpose:** Define the required multi-tenant schema shape and non-negotiable data conventions for whichever database is chosen.
 > **Scope:** Schema/data-layer conventions (part of layer 1, AI Core Platform, in [03-Architecture.md](03-Architecture.md)). Does not cover API access patterns ([11-API.md](11-API.md)) or hosting ([26-Deployment.md](26-Deployment.md)).
-> **Status:** No database is provisioned yet in this repo. This document defines the required shape for whichever database is chosen (stage 1 of [`CLAUDE.md`](../CLAUDE.md)'s development sequence), so schema decisions stay consistent with [02-Core-Principles.md](02-Core-Principles.md) from day one.
+> **Status:** Provider ratified — **Supabase PostgreSQL** (see [20-Decisions.md](20-Decisions.md), 2026-07-20) — but no database is provisioned in this repo yet (stage 1 of [`CLAUDE.md`](../CLAUDE.md)'s development sequence, not started). The entity plan below stays conceptual here; the concrete implementation plan is [docs/implementation/04-DATABASE-IMPLEMENTATION-PLAN.md](implementation/04-DATABASE-IMPLEMENTATION-PLAN.md).
 
 ## Non-negotiable conventions
 
@@ -44,4 +44,4 @@ Note `credentials_ref` on `channels`: the row references where a secret lives (e
 
 ## Choosing a provider
 
-Not yet decided. Record the choice and rationale in [20-Decisions.md](20-Decisions.md) once made — factors to weigh include row-level security support, multi-tenant ergonomics, and compatibility with the Next.js/Vercel deployment target in [26-Deployment.md](26-Deployment.md).
+Decided: **Supabase PostgreSQL**, with Postgres Row Level Security plus mandatory server-side business-membership checks for tenant enforcement, and Supabase Auth/Storage for the adjacent identity and file-storage foundation services. See [20-Decisions.md](20-Decisions.md) (2026-07-20) for the full rationale and [docs/implementation/04-DATABASE-IMPLEMENTATION-PLAN.md](implementation/04-DATABASE-IMPLEMENTATION-PLAN.md) for the concrete entity plan.

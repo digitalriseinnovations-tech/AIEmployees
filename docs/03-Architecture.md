@@ -71,7 +71,7 @@ Documented explicitly as foundation services, not as engines, because they don't
 - **Styling**: Tailwind CSS
 - **Hosting target**: Vercel (see [26-Deployment.md](26-Deployment.md))
 - **Automation/external actions**: n8n and/or secure backend routes, invoked only by the Automation Engine — never called directly from the browser
-- **Database**: not yet chosen/provisioned — see [10-Database.md](10-Database.md) for the required shape once selected
+- **Database**: Supabase PostgreSQL (ratified, see [20-Decisions.md](20-Decisions.md)) — not yet provisioned in this repo; see [10-Database.md](10-Database.md) for schema conventions
 
 > This project was just bootstrapped from `create-next-app`. The sections below describe the target architecture per [`CLAUDE.md`](../CLAUDE.md), to be built incrementally per [17-Sprints.md](17-Sprints.md), not what exists in code today.
 
