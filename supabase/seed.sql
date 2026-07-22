@@ -1,0 +1,10 @@
+-- Intentionally left without auth-linked seed data.
+--
+-- auth.users rows cannot be safely created via plain SQL without bypassing
+-- Supabase Auth's own signup flow (password hashing, etc.). Test fixtures
+-- (User A/B, Business A/B) are created programmatically via the Auth Admin
+-- API in tests/setup/fixtures.ts instead of here.
+--
+-- Demo/seed data for manual exploration and sales demos is T-035 (seeded
+-- demo business, see docs/implementation/09-IMPLEMENTATION-BACKLOG.md),
+-- not T-001.

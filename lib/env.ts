@@ -1,0 +1,154 @@
+import { z } from "zod";
+
+/**
+ * Environment validation, split by who actually needs each group.
+ *
+ * Only `getPublicEnv()` is called during normal application runtime
+ * (by the Supabase browser/server/proxy clients). Every other
+ * function is validated lazily, only when the code that needs it runs
+ * (an admin script, the test suite, or CLI/migration tooling) — normal
+ * `next dev` / `next build` / `next start` must never fail because a
+ * test- or CLI-only variable is absent.
+ */
+
+function formatZodError(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
+    .join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Public — required for the application to run at all.
+// ---------------------------------------------------------------------------
+
+const publicEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z
+    .string({ message: "NEXT_PUBLIC_SUPABASE_URL is required" })
+    .url({ message: "NEXT_PUBLIC_SUPABASE_URL must be a valid URL" }),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z
+    .string({ message: "NEXT_PUBLIC_SUPABASE_ANON_KEY is required" })
+    .min(20, {
+      message:
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY is missing or too short to be a real key",
+    }),
+});
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>;
+
+export function getPublicEnv(): PublicEnv {
+  const parsed = publicEnvSchema.safeParse({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid or missing public Supabase environment variables:\n${formatZodError(parsed.error)}`,
+    );
+  }
+  return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
+// Server runtime — optional, read during normal request handling (not at
+// startup), must default safely when absent.
+// ---------------------------------------------------------------------------
+
+const serverRuntimeEnvSchema = z.object({
+  DIAGNOSTICS_ENABLED: z
+    .string()
+    .optional()
+    .transform((value) => value === "true"),
+});
+
+export type ServerRuntimeEnv = z.infer<typeof serverRuntimeEnvSchema>;
+
+export function getServerRuntimeEnv(): ServerRuntimeEnv {
+  const parsed = serverRuntimeEnvSchema.safeParse({
+    DIAGNOSTICS_ENABLED: process.env.DIAGNOSTICS_ENABLED,
+  });
+  if (!parsed.success) {
+    // Unreachable given the permissive schema above, but fail closed
+    // (diagnostics disabled) rather than throwing if it ever happens.
+    return { DIAGNOSTICS_ENABLED: false };
+  }
+  return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
+// Supabase admin — required only by code that instantiates the service-role
+// client (tests, fixtures, scripts). Never validated by application routes.
+// ---------------------------------------------------------------------------
+
+const supabaseAdminEnvSchema = z.object({
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20, {
+    message:
+      "SUPABASE_SERVICE_ROLE_KEY is required for admin/test/script operations",
+  }),
+});
+
+export type SupabaseAdminEnv = z.infer<typeof supabaseAdminEnvSchema>;
+
+export function getSupabaseAdminEnv(): SupabaseAdminEnv {
+  const parsed = supabaseAdminEnvSchema.safeParse({
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  });
+  if (!parsed.success) {
+    throw new Error(
+      `Missing Supabase admin environment variables (required only for admin/test/script operations):\n${formatZodError(parsed.error)}`,
+    );
+  }
+  return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
+// Supabase CLI — required only by scripts that shell out to or configure the
+// Supabase CLI (linking, migrations). Not read by application runtime code.
+// ---------------------------------------------------------------------------
+
+const supabaseCliEnvSchema = z.object({
+  SUPABASE_DB_URL: z.string().min(1, { message: "SUPABASE_DB_URL is required" }),
+  SUPABASE_PROJECT_REF: z
+    .string()
+    .min(1, { message: "SUPABASE_PROJECT_REF is required" }),
+  SUPABASE_ACCESS_TOKEN: z
+    .string()
+    .min(1, { message: "SUPABASE_ACCESS_TOKEN is required" }),
+});
+
+export type SupabaseCliEnv = z.infer<typeof supabaseCliEnvSchema>;
+
+export function getSupabaseCliEnv(): SupabaseCliEnv {
+  const parsed = supabaseCliEnvSchema.safeParse({
+    SUPABASE_DB_URL: process.env.SUPABASE_DB_URL,
+    SUPABASE_PROJECT_REF: process.env.SUPABASE_PROJECT_REF,
+    SUPABASE_ACCESS_TOKEN: process.env.SUPABASE_ACCESS_TOKEN,
+  });
+  if (!parsed.success) {
+    throw new Error(
+      `Missing Supabase CLI environment variables (required only for migration/CLI tooling):\n${formatZodError(parsed.error)}`,
+    );
+  }
+  return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
+// Test — required only by the Supabase-backed test suite (tests/setup/fixtures.ts).
+// ---------------------------------------------------------------------------
+
+const testEnvSchema = publicEnvSchema.merge(supabaseAdminEnvSchema);
+
+export type TestEnv = z.infer<typeof testEnvSchema>;
+
+export function getTestEnv(): TestEnv {
+  const parsed = testEnvSchema.safeParse({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  });
+  if (!parsed.success) {
+    throw new Error(
+      `Missing test environment variables (required only when running the Supabase-backed test suite):\n${formatZodError(parsed.error)}`,
+    );
+  }
+  return parsed.data;
+}

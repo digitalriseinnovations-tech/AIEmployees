@@ -1,0 +1,35 @@
+# Hand-written, not CLI-generated — the Supabase CLI could not be run to
+# scaffold this file in the environment this was authored in (no Docker
+# available). Once you have the CLI + Docker locally, run `supabase init`
+# in a scratch directory and diff its output against this file to confirm
+# the schema matches your installed CLI version; adjust here if it drifted.
+
+project_id = "digital-rise-ai-employees"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+# Disabled locally so test/dev signups don't require a working mail
+# provider; re-evaluate before any real user-facing signup flow ships.
+enable_confirmations = false
