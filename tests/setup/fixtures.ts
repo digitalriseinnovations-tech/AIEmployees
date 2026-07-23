@@ -78,16 +78,21 @@ export async function createMembership(
   status: "invited" | "active" | "suspended" | "removed",
 ) {
   const admin = createAdminClient();
-  const { error } = await admin.from("business_memberships").insert({
-    business_id: businessId,
-    user_id: userId,
-    role,
-    status,
-    joined_at: status === "active" ? new Date().toISOString() : null,
-  });
-  if (error) {
-    throw new Error(`Failed to create test membership: ${error.message}`);
+  const { data, error } = await admin
+    .from("business_memberships")
+    .insert({
+      business_id: businessId,
+      user_id: userId,
+      role,
+      status,
+      joined_at: status === "active" ? new Date().toISOString() : null,
+    })
+    .select("id, business_id, user_id, role, status")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test membership: ${error?.message}`);
   }
+  return data;
 }
 
 export async function cleanupTestUser(userId: string) {
