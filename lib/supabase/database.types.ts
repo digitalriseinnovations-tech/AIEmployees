@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_events: {
+        Row: {
+          actor_user_id: string | null
+          business_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json
+        }
+        Insert: {
+          actor_user_id?: string | null
+          business_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: Json
+        }
+        Update: {
+          actor_user_id?: string | null
+          business_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_memberships: {
         Row: {
           business_id: string
@@ -126,9 +161,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_business_with_owner: {
+        Args: { p_name: string; p_timezone?: string }
+        Returns: {
+          business_id: string
+          membership_id: string
+          slug: string
+        }[]
+      }
       is_business_member: {
         Args: { allowed_statuses?: string[]; target_business_id: string }
         Returns: boolean
+      }
+      log_audit_event: {
+        Args: {
+          p_business_id?: string
+          p_event_type: string
+          p_metadata?: Json
+        }
+        Returns: string
       }
     }
     Enums: {
