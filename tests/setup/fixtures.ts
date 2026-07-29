@@ -102,5 +102,113 @@ export async function cleanupTestUser(userId: string) {
 
 export async function cleanupTestBusiness(businessId: string) {
   const admin = createAdminClient();
+  // Cascades to every Appointment AI table (locations, services, resources,
+  // resource_services, availability_rules, availability_overrides,
+  // appointments, appointment_events, notification_jobs) via their own
+  // business_id ON DELETE CASCADE -- verified empirically (2026-07-25) that
+  // this succeeds cleanly despite services/resources/appointments also
+  // holding an ON DELETE RESTRICT foreign key to locations: Postgres
+  // resolves the cascade from businesses before re-checking the RESTRICT
+  // constraint, so no explicit child cleanup or DEFERRABLE declaration is
+  // required. No standalone cleanupTestLocation/cleanupTestResource/etc.
+  // helpers are needed as a result.
   await admin.from("businesses").delete().eq("id", businessId);
+}
+
+// ---------------------------------------------------------------------
+// T-005: Appointment AI domain fixtures. All admin-client inserts (RLS is
+// not under test when creating fixture data) -- only the RLS/tenancy test
+// file uses createTestUser()-issued authenticated clients directly to
+// assert policy behavior.
+// ---------------------------------------------------------------------
+
+export type TestLocation = { id: string; business_id: string };
+export type TestService = { id: string; business_id: string };
+export type TestResource = { id: string; business_id: string };
+
+export async function createTestLocation(
+  businessId: string,
+  overrides: Partial<{ name: string; timezone: string }> = {},
+): Promise<TestLocation> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("locations")
+    .insert({
+      business_id: businessId,
+      name: overrides.name ?? "Main Location",
+      timezone: overrides.timezone ?? "UTC",
+    })
+    .select("id, business_id")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test location: ${error?.message}`);
+  }
+  return data;
+}
+
+export async function createTestService(
+  businessId: string,
+  locationId: string,
+  overrides: Partial<{ name: string; durationMinutes: number }> = {},
+): Promise<TestService> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("services")
+    .insert({
+      business_id: businessId,
+      location_id: locationId,
+      name: overrides.name ?? "Consultation",
+      duration_minutes: overrides.durationMinutes ?? 30,
+    })
+    .select("id, business_id")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test service: ${error?.message}`);
+  }
+  return data;
+}
+
+export async function createTestResource(
+  businessId: string,
+  locationId: string,
+  overrides: Partial<{ name: string; resourceType: "person" | "asset" }> = {},
+): Promise<TestResource> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("resources")
+    .insert({
+      business_id: businessId,
+      location_id: locationId,
+      name: overrides.name ?? "Dr. Test",
+      resource_type: overrides.resourceType ?? "person",
+    })
+    .select("id, business_id")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test resource: ${error?.message}`);
+  }
+  return data;
+}
+
+/**
+ * Creates one location + one service + one resource + the resource_services
+ * capability link for a business, in one call -- the minimum viable
+ * "this business can be booked" setup most tests need.
+ */
+export async function createAppointmentDomainSetup(businessId: string) {
+  const location = await createTestLocation(businessId);
+  const service = await createTestService(businessId, location.id);
+  const resource = await createTestResource(businessId, location.id);
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("resource_services").insert({
+    business_id: businessId,
+    resource_id: resource.id,
+    service_id: service.id,
+  });
+  if (error) {
+    throw new Error(`Failed to link resource to service: ${error.message}`);
+  }
+
+  return { location, service, resource };
 }

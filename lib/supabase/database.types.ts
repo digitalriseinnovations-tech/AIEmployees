@@ -14,6 +14,146 @@ export type Database = {
   }
   public: {
     Tables: {
+      appointment_events: {
+        Row: {
+          actor_id: string | null
+          actor_type: string
+          appointment_id: string
+          business_id: string
+          created_at: string
+          event_type: string
+          id: string
+          previous_ends_at: string | null
+          previous_starts_at: string | null
+          reason: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_type: string
+          appointment_id: string
+          business_id: string
+          created_at?: string
+          event_type: string
+          id?: string
+          previous_ends_at?: string | null
+          previous_starts_at?: string | null
+          reason?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          actor_type?: string
+          appointment_id?: string
+          business_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          previous_ends_at?: string | null
+          previous_starts_at?: string | null
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_events_appointment_fk"
+            columns: ["business_id", "appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "appointment_events_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      appointments: {
+        Row: {
+          business_id: string
+          contact_id: string | null
+          created_at: string
+          ends_at: string
+          held_until: string | null
+          id: string
+          lead_id: string | null
+          location_id: string
+          notes: string | null
+          resource_id: string
+          service_id: string
+          source_channel: string
+          source_conversation_id: string | null
+          starts_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          contact_id?: string | null
+          created_at?: string
+          ends_at: string
+          held_until?: string | null
+          id?: string
+          lead_id?: string | null
+          location_id: string
+          notes?: string | null
+          resource_id: string
+          service_id: string
+          source_channel: string
+          source_conversation_id?: string | null
+          starts_at: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          contact_id?: string | null
+          created_at?: string
+          ends_at?: string
+          held_until?: string | null
+          id?: string
+          lead_id?: string | null
+          location_id?: string
+          notes?: string | null
+          resource_id?: string
+          service_id?: string
+          source_channel?: string
+          source_conversation_id?: string | null
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_location_fk"
+            columns: ["business_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "appointments_resource_fk"
+            columns: ["business_id", "resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "appointments_service_fk"
+            columns: ["business_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
       audit_events: {
         Row: {
           actor_user_id: string | null
@@ -46,6 +186,105 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "businesses"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      availability_overrides: {
+        Row: {
+          business_id: string
+          created_at: string
+          ends_at: string
+          id: string
+          override_type: string
+          reason: string | null
+          resource_id: string
+          starts_at: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          ends_at: string
+          id?: string
+          override_type: string
+          reason?: string | null
+          resource_id: string
+          starts_at: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          ends_at?: string
+          id?: string
+          override_type?: string
+          reason?: string | null
+          resource_id?: string
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_overrides_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_overrides_resource_fk"
+            columns: ["business_id", "resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
+      availability_rules: {
+        Row: {
+          business_id: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          resource_id: string
+          start_time: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          resource_id: string
+          start_time: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          resource_id?: string
+          start_time?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_rules_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_rules_resource_fk"
+            columns: ["business_id", "resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
+            referencedColumns: ["business_id", "id"]
           },
         ]
       }
@@ -129,6 +368,104 @@ export type Database = {
         }
         Relationships: []
       }
+      locations: {
+        Row: {
+          address: string | null
+          business_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          timezone: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          business_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          timezone: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          business_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locations_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_jobs: {
+        Row: {
+          appointment_id: string
+          attempt_count: number
+          business_id: string
+          channel: string
+          created_at: string
+          id: string
+          notification_type: string
+          recipient_contact_id: string
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_id: string
+          attempt_count?: number
+          business_id: string
+          channel: string
+          created_at?: string
+          id?: string
+          notification_type: string
+          recipient_contact_id: string
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          attempt_count?: number
+          business_id?: string
+          channel?: string
+          created_at?: string
+          id?: string
+          notification_type?: string
+          recipient_contact_id?: string
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_jobs_appointment_fk"
+            columns: ["business_id", "appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "notification_jobs_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -156,6 +493,160 @@ export type Database = {
         }
         Relationships: []
       }
+      resource_services: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          resource_id: string
+          service_id: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          resource_id: string
+          service_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          resource_id?: string
+          service_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resource_services_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resource_services_resource_fk"
+            columns: ["business_id", "resource_id"]
+            isOneToOne: false
+            referencedRelation: "resources"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "resource_services_service_fk"
+            columns: ["business_id", "service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
+      resources: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          location_id: string
+          name: string
+          resource_type: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location_id: string
+          name: string
+          resource_type: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          location_id?: string
+          name?: string
+          resource_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resources_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resources_location_fk"
+            columns: ["business_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
+      services: {
+        Row: {
+          buffer_after_minutes: number
+          buffer_before_minutes: number
+          business_id: string
+          created_at: string
+          description: string | null
+          duration_minutes: number
+          id: string
+          is_active: boolean
+          location_id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          buffer_after_minutes?: number
+          buffer_before_minutes?: number
+          business_id: string
+          created_at?: string
+          description?: string | null
+          duration_minutes: number
+          id?: string
+          is_active?: boolean
+          location_id: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          buffer_after_minutes?: number
+          buffer_before_minutes?: number
+          business_id?: string
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number
+          id?: string
+          is_active?: boolean
+          location_id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "services_location_fk"
+            columns: ["business_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -169,10 +660,19 @@ export type Database = {
           slug: string
         }[]
       }
-      is_business_member: {
-        Args: { allowed_statuses?: string[]; target_business_id: string }
-        Returns: boolean
-      }
+      is_business_member:
+        | {
+            Args: { allowed_statuses?: string[]; target_business_id: string }
+            Returns: boolean
+          }
+        | {
+            Args: {
+              allowed_roles: string[]
+              allowed_statuses: string[]
+              target_business_id: string
+            }
+            Returns: boolean
+          }
       log_audit_event: {
         Args: {
           p_business_id?: string
