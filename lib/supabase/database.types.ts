@@ -20,6 +20,7 @@ export type Database = {
           actor_type: string
           appointment_id: string
           business_id: string
+          correlation_id: string | null
           created_at: string
           event_type: string
           id: string
@@ -32,6 +33,7 @@ export type Database = {
           actor_type: string
           appointment_id: string
           business_id: string
+          correlation_id?: string | null
           created_at?: string
           event_type: string
           id?: string
@@ -44,6 +46,7 @@ export type Database = {
           actor_type?: string
           appointment_id?: string
           business_id?: string
+          correlation_id?: string | null
           created_at?: string
           event_type?: string
           id?: string
@@ -415,6 +418,7 @@ export type Database = {
           attempt_count: number
           business_id: string
           channel: string
+          correlation_id: string | null
           created_at: string
           id: string
           notification_type: string
@@ -428,6 +432,7 @@ export type Database = {
           attempt_count?: number
           business_id: string
           channel: string
+          correlation_id?: string | null
           created_at?: string
           id?: string
           notification_type: string
@@ -441,6 +446,7 @@ export type Database = {
           attempt_count?: number
           business_id?: string
           channel?: string
+          correlation_id?: string | null
           created_at?: string
           id?: string
           notification_type?: string
@@ -652,12 +658,53 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_appointment: {
+        Args: {
+          p_appointment_id: string
+          p_correlation_id?: string
+          p_reason?: string
+        }
+        Returns: {
+          appointment_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
+      confirm_appointment_hold: {
+        Args: {
+          p_appointment_id: string
+          p_contact_id: string
+          p_correlation_id?: string
+        }
+        Returns: {
+          appointment_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
       create_business_with_owner: {
         Args: { p_name: string; p_timezone?: string }
         Returns: {
           business_id: string
           membership_id: string
           slug: string
+        }[]
+      }
+      hold_appointment_slot: {
+        Args: {
+          p_business_id: string
+          p_correlation_id?: string
+          p_hold_minutes?: number
+          p_resource_id: string
+          p_service_id: string
+          p_source_channel?: string
+          p_starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          conflict: boolean
+          correlation_id: string
+          held_until: string
         }[]
       }
       is_business_member:
@@ -680,6 +727,20 @@ export type Database = {
           p_metadata?: Json
         }
         Returns: string
+      }
+      request_appointment_reschedule: {
+        Args: {
+          p_appointment_id: string
+          p_correlation_id?: string
+          p_new_starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          conflict: boolean
+          correlation_id: string
+          ends_at: string
+          starts_at: string
+        }[]
       }
     }
     Enums: {

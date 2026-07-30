@@ -212,3 +212,42 @@ export async function createAppointmentDomainSetup(businessId: string) {
 
   return { location, service, resource };
 }
+
+export async function createTestAvailabilityRule(
+  businessId: string,
+  resourceId: string,
+  overrides: Partial<{ dayOfWeek: number; startTime: string; endTime: string }> = {},
+) {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("availability_rules")
+    .insert({
+      business_id: businessId,
+      resource_id: resourceId,
+      day_of_week: overrides.dayOfWeek ?? 0,
+      start_time: overrides.startTime ?? "00:00",
+      end_time: overrides.endTime ?? "23:59",
+    })
+    .select("id, business_id, resource_id")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test availability rule: ${error?.message}`);
+  }
+  return data;
+}
+
+/**
+ * createAppointmentDomainSetup() plus a wide-open (every day of week,
+ * 00:00-23:59) availability rule for the resource -- useful for RPC/booking
+ * tests that just need "some slot is always available" without caring
+ * about exact scheduling, as distinct from availability.test.ts's own
+ * fixtures, which deliberately create narrow, specific rules to test the
+ * computation itself.
+ */
+export async function createBookableAppointmentDomainSetup(businessId: string) {
+  const setup = await createAppointmentDomainSetup(businessId);
+  for (let dayOfWeek = 0; dayOfWeek <= 6; dayOfWeek++) {
+    await createTestAvailabilityRule(businessId, setup.resource.id, { dayOfWeek });
+  }
+  return setup;
+}
