@@ -18,6 +18,7 @@ const locationSchema = z.object({
   name: z.string().trim().min(1, "Location name is required"),
   timezone: z.string().refine(isValidIanaTimeZone, "Select a valid timezone"),
   address: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
 });
 
 /**
@@ -39,6 +40,7 @@ export async function upsertLocationInternal(
     name: unknown;
     timezone: unknown;
     address?: unknown;
+    phone?: unknown;
   },
 ): Promise<LocationActionResult> {
   const authz = await requireTenantContextInternal(businessId, supabase, {
@@ -50,6 +52,7 @@ export async function upsertLocationInternal(
     name: input.name,
     timezone: input.timezone,
     address: input.address ?? undefined,
+    phone: input.phone ?? undefined,
   });
   if (!parsed.success) {
     const flat = parsed.error.flatten().fieldErrors;
@@ -82,6 +85,7 @@ export async function upsertLocationInternal(
         name: parsed.data.name,
         timezone: parsed.data.timezone,
         address: parsed.data.address || null,
+        phone: parsed.data.phone || null,
       })
       .eq("id", targetLocationId)
       .eq("business_id", businessId);
@@ -92,6 +96,7 @@ export async function upsertLocationInternal(
       name: parsed.data.name,
       timezone: parsed.data.timezone,
       address: parsed.data.address || null,
+      phone: parsed.data.phone || null,
     });
     if (error) return { ok: false, reason: "server_error" };
   }

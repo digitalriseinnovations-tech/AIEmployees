@@ -12,6 +12,7 @@ import {
   createTestBusiness,
   createMembership,
   createBookableAppointmentDomainSetup,
+  createTestContact,
   cleanupTestUser,
   cleanupTestBusiness,
   type TestUser,
@@ -24,6 +25,7 @@ describe("request_appointment_reschedule / cancel_appointment", () => {
   let business: TestBusiness;
   let serviceId: string;
   let resourceId: string;
+  let contactId: string;
 
   beforeAll(async () => {
     owner = await createTestUser("owner-reschedule-cancel");
@@ -32,6 +34,7 @@ describe("request_appointment_reschedule / cancel_appointment", () => {
     const setup = await createBookableAppointmentDomainSetup(business.id);
     serviceId = setup.service.id;
     resourceId = setup.resource.id;
+    contactId = (await createTestContact(business.id)).id;
   });
 
   afterAll(async () => {
@@ -44,7 +47,7 @@ describe("request_appointment_reschedule / cancel_appointment", () => {
     if (!hold.ok) throw new Error(`Setup failed: hold returned ${hold.reason}`);
     const confirm = await confirmAppointmentHold(owner.client, {
       appointmentId: hold.value.appointmentId,
-      contactId: crypto.randomUUID(),
+      contactId,
     });
     if (!confirm.ok) throw new Error(`Setup failed: confirm returned ${confirm.reason}`);
     return hold.value.appointmentId;

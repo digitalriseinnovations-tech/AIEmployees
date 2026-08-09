@@ -6,6 +6,7 @@ import {
   createTestBusiness,
   createMembership,
   createBookableAppointmentDomainSetup,
+  createTestContact,
   cleanupTestUser,
   cleanupTestBusiness,
   type TestUser,
@@ -115,7 +116,8 @@ describe("hold_appointment_slot / confirm_appointment_hold", () => {
     expect(holdResult.ok).toBe(true);
     if (!holdResult.ok) return;
 
-    const contactId = crypto.randomUUID();
+    const contact = await createTestContact(business.id, { name: "Sarah Miller" });
+    const contactId = contact.id;
     const confirmResult = await confirmAppointmentHold(owner.client, {
       appointmentId: holdResult.value.appointmentId,
       contactId,

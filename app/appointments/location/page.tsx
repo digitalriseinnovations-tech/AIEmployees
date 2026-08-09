@@ -10,7 +10,7 @@ export default async function LocationConfigPage() {
 
   const { data: location } = await supabase
     .from("locations")
-    .select("id, name, timezone, address")
+    .select("id, name, timezone, address, phone")
     .eq("business_id", business.businessId)
     .maybeSingle();
 

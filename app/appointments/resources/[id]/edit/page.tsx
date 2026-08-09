@@ -14,7 +14,7 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
 
   const { data: resource } = await supabase
     .from("resources")
-    .select("id, name, resource_type")
+    .select("id, name, resource_type, title, specialty, bio, photo_url")
     .eq("id", id)
     .eq("business_id", business.businessId)
     .maybeSingle();

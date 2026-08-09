@@ -16,6 +16,7 @@ const SERVER_ONLY_NAMES = [
   "SUPABASE_SERVICE_ROLE_KEY",
   "SUPABASE_DB_URL",
   "SUPABASE_ACCESS_TOKEN",
+  "RESEND_API_KEY",
 ];
 
 function walk(dir, files = []) {
@@ -44,14 +45,19 @@ function main() {
     process.exit(1);
   }
 
-  const secretValue = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const secretValues = {
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+  };
   const violations = [];
 
   for (const file of files) {
     const content = readFileSync(file, "utf8");
 
-    if (secretValue && content.includes(secretValue)) {
-      violations.push(`${file}: contains the literal SUPABASE_SERVICE_ROLE_KEY value`);
+    for (const [name, value] of Object.entries(secretValues)) {
+      if (value && content.includes(value)) {
+        violations.push(`${file}: contains the literal ${name} value`);
+      }
     }
 
     if (file.startsWith(CLIENT_DIR)) {
@@ -71,12 +77,15 @@ function main() {
     process.exit(1);
   }
 
-  if (!secretValue) {
+  const missingValues = Object.entries(secretValues)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missingValues.length > 0) {
     console.log(
-      "Secret bundle check: SUPABASE_SERVICE_ROLE_KEY was not set in this shell, so only the " +
-        "server-only-variable-NAME heuristic ran against client bundle output. This does not " +
-        "prove no other secret leaked — re-run with the real key set (never committed) before " +
-        "a real release for the full literal-value check.",
+      `Secret bundle check: ${missingValues.join(", ")} not set in this shell, so only the ` +
+        "server-only-variable-NAME heuristic ran against client bundle output for those. This " +
+        "does not prove no other secret leaked — re-run with the real keys set (never " +
+        "committed) before a real release for the full literal-value check.",
     );
   } else {
     console.log(

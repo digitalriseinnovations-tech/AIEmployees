@@ -73,6 +73,7 @@ export type Database = {
       }
       appointments: {
         Row: {
+          access_token: string | null
           business_id: string
           contact_id: string | null
           created_at: string
@@ -82,6 +83,7 @@ export type Database = {
           lead_id: string | null
           location_id: string
           notes: string | null
+          patient_type: string | null
           resource_id: string
           service_id: string
           source_channel: string
@@ -91,6 +93,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          access_token?: string | null
           business_id: string
           contact_id?: string | null
           created_at?: string
@@ -100,6 +103,7 @@ export type Database = {
           lead_id?: string | null
           location_id: string
           notes?: string | null
+          patient_type?: string | null
           resource_id: string
           service_id: string
           source_channel: string
@@ -109,6 +113,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_token?: string | null
           business_id?: string
           contact_id?: string | null
           created_at?: string
@@ -118,6 +123,7 @@ export type Database = {
           lead_id?: string | null
           location_id?: string
           notes?: string | null
+          patient_type?: string | null
           resource_id?: string
           service_id?: string
           source_channel?: string
@@ -133,6 +139,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "businesses"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_contact_fk"
+            columns: ["business_id", "contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["business_id", "id"]
           },
           {
             foreignKeyName: "appointments_location_fk"
@@ -340,7 +353,9 @@ export type Database = {
           country: string | null
           created_at: string
           created_by: string | null
+          description: string | null
           id: string
+          logo_url: string | null
           name: string
           slug: string
           status: string
@@ -351,7 +366,9 @@ export type Database = {
           country?: string | null
           created_at?: string
           created_by?: string | null
+          description?: string | null
           id?: string
+          logo_url?: string | null
           name: string
           slug: string
           status?: string
@@ -362,7 +379,9 @@ export type Database = {
           country?: string | null
           created_at?: string
           created_by?: string | null
+          description?: string | null
           id?: string
+          logo_url?: string | null
           name?: string
           slug?: string
           status?: string
@@ -370,6 +389,44 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      contacts: {
+        Row: {
+          business_id: string
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       locations: {
         Row: {
@@ -379,6 +436,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          phone: string | null
           timezone: string
           updated_at: string
         }
@@ -389,6 +447,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
+          phone?: string | null
           timezone: string
           updated_at?: string
         }
@@ -399,6 +458,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+          phone?: string | null
           timezone?: string
           updated_at?: string
         }
@@ -469,6 +529,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "businesses"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_jobs_contact_fk"
+            columns: ["business_id", "recipient_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["business_id", "id"]
           },
         ]
       }
@@ -550,33 +617,48 @@ export type Database = {
       }
       resources: {
         Row: {
+          bio: string | null
           business_id: string
           created_at: string
           id: string
           is_active: boolean
+          linked_user_id: string | null
           location_id: string
           name: string
+          photo_url: string | null
           resource_type: string
+          specialty: string | null
+          title: string | null
           updated_at: string
         }
         Insert: {
+          bio?: string | null
           business_id: string
           created_at?: string
           id?: string
           is_active?: boolean
+          linked_user_id?: string | null
           location_id: string
           name: string
+          photo_url?: string | null
           resource_type: string
+          specialty?: string | null
+          title?: string | null
           updated_at?: string
         }
         Update: {
+          bio?: string | null
           business_id?: string
           created_at?: string
           id?: string
           is_active?: boolean
+          linked_user_id?: string | null
           location_id?: string
           name?: string
+          photo_url?: string | null
           resource_type?: string
+          specialty?: string | null
+          title?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -695,6 +777,8 @@ export type Database = {
           p_business_id: string
           p_correlation_id?: string
           p_hold_minutes?: number
+          p_notes?: string
+          p_patient_type?: string
           p_resource_id: string
           p_service_id: string
           p_source_channel?: string
@@ -728,6 +812,99 @@ export type Database = {
         }
         Returns: string
       }
+      mark_appointment_completed: {
+        Args: { p_appointment_id: string; p_correlation_id?: string }
+        Returns: {
+          appointment_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
+      mark_appointment_no_show: {
+        Args: { p_appointment_id: string; p_correlation_id?: string }
+        Returns: {
+          appointment_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
+      public_cancel_appointment_slot: {
+        Args: {
+          p_access_token: string
+          p_appointment_id: string
+          p_correlation_id?: string
+          p_reason?: string
+        }
+        Returns: {
+          appointment_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
+      public_confirm_appointment_hold: {
+        Args: {
+          p_access_token: string
+          p_appointment_id: string
+          p_contact_email: string
+          p_contact_name: string
+          p_contact_phone?: string
+          p_correlation_id?: string
+          p_notes?: string
+        }
+        Returns: {
+          appointment_id: string
+          contact_id: string
+          correlation_id: string
+          status: string
+        }[]
+      }
+      public_get_appointment_by_token: {
+        Args: { p_access_token: string; p_appointment_id: string }
+        Returns: {
+          appointment_id: string
+          business_id: string
+          ends_at: string
+          notes: string
+          patient_type: string
+          resource_id: string
+          service_id: string
+          starts_at: string
+          status: string
+        }[]
+      }
+      public_hold_appointment_slot: {
+        Args: {
+          p_business_id: string
+          p_correlation_id?: string
+          p_notes?: string
+          p_patient_type?: string
+          p_resource_id: string
+          p_service_id: string
+          p_starts_at: string
+        }
+        Returns: {
+          access_token: string
+          appointment_id: string
+          conflict: boolean
+          correlation_id: string
+          held_until: string
+        }[]
+      }
+      public_request_appointment_reschedule: {
+        Args: {
+          p_access_token: string
+          p_appointment_id: string
+          p_correlation_id?: string
+          p_new_starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          conflict: boolean
+          correlation_id: string
+          ends_at: string
+          starts_at: string
+        }[]
+      }
       request_appointment_reschedule: {
         Args: {
           p_appointment_id: string
@@ -741,6 +918,14 @@ export type Database = {
           ends_at: string
           starts_at: string
         }[]
+      }
+      update_business_profile: {
+        Args: {
+          p_business_id: string
+          p_description?: string
+          p_logo_url?: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

@@ -251,3 +251,34 @@ export async function createBookableAppointmentDomainSetup(businessId: string) {
   }
   return setup;
 }
+
+// ---------------------------------------------------------------------
+// T-008: contacts fixture. appointments.contact_id and
+// notification_jobs.recipient_contact_id now have real composite foreign
+// keys to contacts(business_id, id) -- a random uuid is no longer a valid
+// stand-in contact_id anywhere confirm/complete/etc. is expected to
+// succeed.
+// ---------------------------------------------------------------------
+
+export type TestContact = { id: string; business_id: string };
+
+export async function createTestContact(
+  businessId: string,
+  overrides: Partial<{ name: string; email: string; phone: string }> = {},
+): Promise<TestContact> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("contacts")
+    .insert({
+      business_id: businessId,
+      name: overrides.name ?? "Test Patient",
+      email: overrides.email ?? `patient-${crypto.randomUUID()}@example.test`,
+      phone: overrides.phone,
+    })
+    .select("id, business_id")
+    .single();
+  if (error || !data) {
+    throw new Error(`Failed to create test contact: ${error?.message}`);
+  }
+  return data;
+}

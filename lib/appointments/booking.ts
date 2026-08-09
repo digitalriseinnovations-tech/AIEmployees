@@ -35,6 +35,9 @@ export type HoldResult = { appointmentId: string; heldUntil: string };
 export type ConfirmResult = { appointmentId: string; status: string };
 export type RescheduleResult = { appointmentId: string; startsAt: string; endsAt: string };
 export type CancelResult = { appointmentId: string; status: string };
+export type CompleteResult = { appointmentId: string; status: string };
+export type NoShowResult = { appointmentId: string; status: string };
+export type PatientType = "new_patient" | "existing_patient";
 
 /** Shared HTTP status mapping for the thin API routes -- kept here, next to the reasons it maps, rather than duplicated per route. */
 export function httpStatusForBookingFailure(reason: BookingFailureReason): number {
@@ -69,7 +72,7 @@ function mapRpcError(error: PostgrestError): BookingFailureReason {
   if (message.includes("not found")) return "not_found";
   if (message.includes("not an active hold")) return "not_an_active_hold";
   if (message.includes("Only a confirmed appointment")) return "not_confirmed";
-  return "invalid_request";
+  return "invalid_request"; // covers "Invalid patient_type" and any other RPC validation error
 }
 
 function newCorrelationId(): string {
@@ -86,6 +89,8 @@ export async function holdAppointmentSlot(
     sourceChannel?: string;
     holdMinutes?: number;
     correlationId?: string;
+    patientType?: PatientType;
+    notes?: string;
   },
 ): Promise<BookingResult<HoldResult>> {
   const correlationId = params.correlationId ?? newCorrelationId();
@@ -97,6 +102,8 @@ export async function holdAppointmentSlot(
     p_source_channel: params.sourceChannel ?? "website",
     p_hold_minutes: params.holdMinutes ?? 2,
     p_correlation_id: correlationId,
+    p_patient_type: params.patientType,
+    p_notes: params.notes,
   });
 
   if (error) return { ok: false, reason: mapRpcError(error), correlationId };
@@ -164,6 +171,54 @@ export async function cancelAppointment(
   const { data, error } = await supabase.rpc("cancel_appointment", {
     p_appointment_id: params.appointmentId,
     p_reason: params.reason,
+    p_correlation_id: correlationId,
+  });
+
+  if (error) return { ok: false, reason: mapRpcError(error), correlationId };
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "invalid_request", correlationId };
+
+  return {
+    ok: true,
+    value: { appointmentId: row.appointment_id, status: row.status },
+    correlationId: row.correlation_id,
+  };
+}
+
+/**
+ * T-008: the one real gap left by T-006 -- completion/no-show are
+ * explicit staff actions in the Clinic Workspace, never inferred merely
+ * because an appointment's scheduled time has passed (per
+ * docs/appointment-ai/04-BOOKING-STATE-MACHINE.md).
+ */
+export async function markAppointmentCompleted(
+  supabase: Client,
+  params: { appointmentId: string; correlationId?: string },
+): Promise<BookingResult<CompleteResult>> {
+  const correlationId = params.correlationId ?? newCorrelationId();
+  const { data, error } = await supabase.rpc("mark_appointment_completed", {
+    p_appointment_id: params.appointmentId,
+    p_correlation_id: correlationId,
+  });
+
+  if (error) return { ok: false, reason: mapRpcError(error), correlationId };
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "invalid_request", correlationId };
+
+  return {
+    ok: true,
+    value: { appointmentId: row.appointment_id, status: row.status },
+    correlationId: row.correlation_id,
+  };
+}
+
+export async function markAppointmentNoShow(
+  supabase: Client,
+  params: { appointmentId: string; correlationId?: string },
+): Promise<BookingResult<NoShowResult>> {
+  const correlationId = params.correlationId ?? newCorrelationId();
+  const { data, error } = await supabase.rpc("mark_appointment_no_show", {
+    p_appointment_id: params.appointmentId,
     p_correlation_id: correlationId,
   });
 

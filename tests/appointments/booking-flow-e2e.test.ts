@@ -15,6 +15,7 @@ import {
   createTestService,
   createTestResource,
   createTestAvailabilityRule,
+  createTestContact,
   cleanupTestUser,
   cleanupTestBusiness,
   type TestUser,
@@ -33,12 +34,13 @@ describe("Full booking flow: availability -> hold -> confirm -> reschedule -> ca
   let resourceId: string;
 
   const TEST_DATE = "2026-10-05"; // a Monday
-  const CONTACT_ID = crypto.randomUUID();
+  let CONTACT_ID: string;
 
   beforeAll(async () => {
     owner = await createTestUser("owner-e2e-flow");
     business = await createTestBusiness("E2E Flow Clinic");
     await createMembership(business.id, owner.id, "owner", "active");
+    CONTACT_ID = (await createTestContact(business.id, { name: "Sarah Miller" })).id;
 
     const location = await createTestLocation(business.id, { timezone: "UTC" });
     const service = await createTestService(business.id, location.id, { durationMinutes: 30 });

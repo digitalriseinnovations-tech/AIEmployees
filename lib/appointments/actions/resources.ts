@@ -33,6 +33,10 @@ export async function upsertResourceAction(
     resourceId: isUpdate ? resourceId : null,
     name: formData.get("name"),
     resourceType: formData.get("resourceType"),
+    title: formData.get("title"),
+    specialty: formData.get("specialty"),
+    bio: formData.get("bio"),
+    photoUrl: formData.get("photoUrl"),
   });
 
   if (!result.ok) return result;

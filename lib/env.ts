@@ -75,6 +75,33 @@ export function getServerRuntimeEnv(): ServerRuntimeEnv {
 }
 
 // ---------------------------------------------------------------------------
+// Resend (transactional email) — optional, read lazily by
+// lib/notifications/email.ts only when it actually attempts to send. Never
+// validated at startup: the public booking flow must keep working (holds,
+// confirms, reschedules, cancellations all still succeed) even with no key
+// configured -- only the email send step itself degrades, honestly, to a
+// notification_jobs row left at status='failed' with a clear reason, never
+// a fabricated 'sent'. Per docs/20-Decisions.md, Resend is the ratified
+// initial provider.
+// ---------------------------------------------------------------------------
+
+const resendEnvSchema = z.object({
+  RESEND_API_KEY: z.string().min(1, { message: "RESEND_API_KEY is required to send email" }),
+  RESEND_FROM_EMAIL: z.string().min(1).default("onboarding@resend.dev"),
+});
+
+export type ResendEnv = z.infer<typeof resendEnvSchema>;
+
+/** Returns null (not a throw) when unset -- "not configured" is an expected, non-fatal runtime state here. */
+export function getResendEnv(): ResendEnv | null {
+  const parsed = resendEnvSchema.safeParse({
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+// ---------------------------------------------------------------------------
 // Supabase admin — required only by code that instantiates the service-role
 // client (tests, fixtures, scripts). Never validated by application routes.
 // ---------------------------------------------------------------------------

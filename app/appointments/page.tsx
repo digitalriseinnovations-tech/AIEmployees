@@ -58,6 +58,9 @@ export default async function AppointmentAIOverviewPage() {
         <Link href="/appointments/availability" className="rounded border p-4 text-sm hover:bg-zinc-50">
           Weekly availability
         </Link>
+        <Link href="/appointments/public-page" className="rounded border p-4 text-sm hover:bg-zinc-50">
+          Public booking page
+        </Link>
       </nav>
     </main>
   );

@@ -5,6 +5,7 @@ import {
   createTestLocation,
   createTestService,
   createTestResource,
+  createTestContact,
   cleanupTestBusiness,
   type TestBusiness,
   type TestLocation,
@@ -309,6 +310,7 @@ describe("Appointment AI schema constraints", () => {
 
     it("accepts a valid pending confirmation job", async () => {
       const admin = createAdminClient();
+      const contact = await createTestContact(business.id);
       const { data: appt } = await admin
         .from("appointments")
         .insert({
@@ -331,7 +333,7 @@ describe("Appointment AI schema constraints", () => {
           appointment_id: appt!.id,
           notification_type: "confirmation",
           channel: "email",
-          recipient_contact_id: crypto.randomUUID(),
+          recipient_contact_id: contact.id,
         })
         .select("status, attempt_count")
         .single();

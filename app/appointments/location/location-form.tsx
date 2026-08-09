@@ -17,7 +17,7 @@ export function LocationForm({
   timeZones,
   canEdit,
 }: {
-  existingLocation: { id: string; name: string; timezone: string; address: string | null } | null;
+  existingLocation: { id: string; name: string; timezone: string; address: string | null; phone: string | null } | null;
   timeZones: string[];
   canEdit: boolean;
 }) {
@@ -33,6 +33,10 @@ export function LocationForm({
         <div>
           <dt className="font-medium">Timezone</dt>
           <dd>{existingLocation?.timezone ?? "Not yet configured"}</dd>
+        </div>
+        <div>
+          <dt className="font-medium">Phone</dt>
+          <dd>{existingLocation?.phone ?? "Not configured"}</dd>
         </div>
         <p className="text-xs text-zinc-500">Only an owner or admin can edit this.</p>
       </dl>
@@ -84,6 +88,16 @@ export function LocationForm({
           defaultValue={existingLocation?.address ?? ""}
           className="rounded border px-3 py-2"
         />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Phone (optional)
+        <input
+          type="tel"
+          name="phone"
+          defaultValue={existingLocation?.phone ?? ""}
+          className="rounded border px-3 py-2"
+        />
+        <span className="text-xs text-zinc-500">Shown on your public booking page.</span>
       </label>
       {state?.ok === false && (
         <p role="alert" className="text-sm text-red-600">

@@ -10,6 +10,7 @@ import {
   createTestBusiness,
   createMembership,
   createBookableAppointmentDomainSetup,
+  createTestContact,
   cleanupTestUser,
   cleanupTestBusiness,
   type TestUser,
@@ -27,6 +28,7 @@ describe("Booking RPCs: tenant isolation and role restriction", () => {
   let businessB: TestBusiness;
   let serviceIdA: string;
   let resourceIdA: string;
+  let contactIdA: string;
 
   beforeAll(async () => {
     ownerA = await createTestUser("owner-a-booking-rls");
@@ -41,6 +43,7 @@ describe("Booking RPCs: tenant isolation and role restriction", () => {
     const setup = await createBookableAppointmentDomainSetup(businessA.id);
     serviceIdA = setup.service.id;
     resourceIdA = setup.resource.id;
+    contactIdA = (await createTestContact(businessA.id)).id;
   });
 
   afterAll(async () => {
@@ -74,7 +77,7 @@ describe("Booking RPCs: tenant isolation and role restriction", () => {
 
     const confirmResult = await confirmAppointmentHold(memberA.client, {
       appointmentId: holdResult.value.appointmentId,
-      contactId: crypto.randomUUID(),
+      contactId: contactIdA,
     });
     expect(confirmResult.ok).toBe(true);
 
@@ -106,7 +109,7 @@ describe("Booking RPCs: tenant isolation and role restriction", () => {
     if (!confirmAsB.ok) expect(confirmAsB.reason).toBe("not_permitted");
 
     // Confirm for real (as the legitimate owner) so reschedule/cancel-as-B can be tested against a confirmed row.
-    const confirmAsA = await confirmAppointmentHold(ownerA.client, { appointmentId, contactId: crypto.randomUUID() });
+    const confirmAsA = await confirmAppointmentHold(ownerA.client, { appointmentId, contactId: contactIdA });
     expect(confirmAsA.ok).toBe(true);
 
     const rescheduleAsB = await requestAppointmentReschedule(ownerB.client, {

@@ -30,6 +30,7 @@ export async function upsertLocationAction(
     name: formData.get("name"),
     timezone: formData.get("timezone"),
     address: formData.get("address"),
+    phone: formData.get("phone"),
   });
 
   if (result.ok) {
