@@ -92,13 +92,44 @@ const resendEnvSchema = z.object({
 
 export type ResendEnv = z.infer<typeof resendEnvSchema>;
 
-/** Returns null (not a throw) when unset -- "not configured" is an expected, non-fatal runtime state here. */
+/**
+ * Returns null (not a throw) when unset -- "not configured" is an
+ * expected, non-fatal runtime state here. The from-address env var name
+ * is read as either EMAIL_FROM or RESEND_FROM_EMAIL (in that order) --
+ * EMAIL_FROM is what's actually configured in this project's .env.local
+ * (a real "Display Name <address>" sender identity); RESEND_FROM_EMAIL
+ * remains supported for anyone who set that name instead.
+ */
 export function getResendEnv(): ResendEnv | null {
   const parsed = resendEnvSchema.safeParse({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
-    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
+    RESEND_FROM_EMAIL: process.env.EMAIL_FROM ?? process.env.RESEND_FROM_EMAIL,
   });
   return parsed.success ? parsed.data : null;
+}
+
+// ---------------------------------------------------------------------------
+// Cron — required only by app/api/cron/reminders/route.ts, which the
+// reminder engine's external scheduler (Vercel Cron, GitHub Actions cron,
+// or any periodic HTTP caller) hits directly. This route runs real,
+// unauthenticated (no user session) side effects -- creating and sending
+// real emails -- so it must never be callable by anyone who doesn't know
+// this secret; unlike RESEND_API_KEY, there is no safe "not configured"
+// degradation here, so getCronEnv() throws rather than returning null.
+// ---------------------------------------------------------------------------
+
+const cronEnvSchema = z.object({
+  CRON_SECRET: z.string().min(20, { message: "CRON_SECRET must be a real, high-entropy secret" }),
+});
+
+export type CronEnv = z.infer<typeof cronEnvSchema>;
+
+export function getCronEnv(): CronEnv {
+  const parsed = cronEnvSchema.safeParse({ CRON_SECRET: process.env.CRON_SECRET });
+  if (!parsed.success) {
+    throw new Error(`Missing or invalid CRON_SECRET (required to run the reminder cron route):\n${formatZodError(parsed.error)}`);
+  }
+  return parsed.data;
 }
 
 // ---------------------------------------------------------------------------

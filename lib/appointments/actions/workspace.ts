@@ -36,6 +36,7 @@ function revalidateWorkspace() {
   revalidatePath("/appointments/workspace");
   revalidatePath("/appointments/workspace/calendar");
   revalidatePath("/appointments/workspace/appointments");
+  revalidatePath("/appointments/workspace/my-schedule");
 }
 
 export async function markCompletedAction(appointmentId: string): Promise<BookingResult<CompleteResult>> {

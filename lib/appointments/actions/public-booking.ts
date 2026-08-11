@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { computeAvailableSlots, type AvailableSlot } from "@/lib/appointments/availability";
+import type { AvailableSlot } from "@/lib/appointments/availability";
 import { fetchPublicClinicConfig, type PublicClinicConfig } from "@/lib/appointments/public-booking-queries";
 import type { PatientType } from "@/lib/appointments/booking";
 import {
@@ -10,6 +10,7 @@ import {
   publicConfirmAppointmentHold,
   publicRequestAppointmentReschedule,
   publicCancelAppointment,
+  publicComputeAvailableSlots,
   fetchPublicAppointmentByToken,
   type PublicBookingResult,
   type PublicHoldResult,
@@ -31,6 +32,13 @@ import { dispatchNotification } from "@/lib/notifications/dispatch";
  * a successful confirm/reschedule/cancel -- dispatch the real
  * confirmation/reschedule/cancellation email for the notification_jobs
  * row that same call just created.
+ *
+ * The T-009.1/T-010 availability-revalidation and business-active-gating
+ * safeguards now live inside lib/appointments/public-booking.ts itself
+ * (publicHoldAppointmentSlot, publicRequestAppointmentReschedule,
+ * publicComputeAvailableSlots) rather than here, so lib/appointments/
+ * ai-core.ts's T-011-facing functions get the exact same guarantees
+ * automatically instead of needing to duplicate this layer's checks.
  */
 
 async function resolveOrigin(): Promise<string> {
@@ -38,52 +46,6 @@ async function resolveOrigin(): Promise<string> {
   const host = h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}`;
-}
-
-/**
- * T-009.1 security fix: neither public_hold_appointment_slot nor
- * public_request_appointment_reschedule independently re-check minimum
- * notice, booking horizon, or working hours -- like their staff-facing
- * counterparts, they only guarantee no double-booking (the exclusion
- * constraint), trusting the caller's startsAt to already be a real,
- * on-grid, in-hours slot. For the STAFF flow that's an accepted trade-off
- * (a trusted, authenticated business member). For a public, unauthenticated
- * caller it is not: a crafted request to the Server Action (reachable
- * directly, not only through the rendered UI) could otherwise hold or
- * reschedule to an arbitrary past/far-future/out-of-hours instant.
- *
- * This re-runs the exact same, already-existing computeAvailableSlots
- * (no duplicated logic) for the single UTC calendar day containing the
- * requested instant, and requires an exact match -- the same function the
- * booking UI itself used to render the slot the caller claims to be
- * picking. A benign TOCTOU race between this check and the RPC's own
- * insert is fine and expected: the exclusion constraint remains the sole
- * source of truth for conflict-safety, exactly as documented on
- * computeAvailableSlots itself ("this function's job is only to offer
- * plausible candidates").
- */
-async function isSlotActuallyAvailable(
-  admin: ReturnType<typeof createAdminClient>,
-  params: { businessId: string; serviceId: string; resourceId: string; startsAt: string },
-): Promise<boolean> {
-  const target = new Date(params.startsAt);
-  if (Number.isNaN(target.getTime())) return false;
-
-  const dateFrom = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate()));
-  const dateTo = new Date(dateFrom.getTime() + 24 * 60 * 60 * 1000);
-  const slots = await computeAvailableSlots(admin, {
-    businessId: params.businessId,
-    serviceId: params.serviceId,
-    resourceId: params.resourceId,
-    dateFrom,
-    dateTo,
-  });
-  return slots.some((s) => s.resourceId === params.resourceId && s.startsAt === target.toISOString());
-}
-
-async function isBusinessActive(admin: ReturnType<typeof createAdminClient>, businessId: string): Promise<boolean> {
-  const { data } = await admin.from("businesses").select("status").eq("id", businessId).maybeSingle();
-  return data?.status === "active";
 }
 
 export async function fetchPublicClinicConfigAction(slug: string): Promise<PublicClinicConfig | null> {
@@ -97,16 +59,7 @@ export async function fetchPublicAvailabilityAction(params: {
   dateFrom: string;
   dateTo: string;
 }): Promise<AvailableSlot[]> {
-  const admin = createAdminClient();
-  // T-009.1 security fix: computeAvailableSlots itself never checks
-  // businesses.status (it only checks service/resource is_active) -- a
-  // suspended clinic's businessId, if already known, could otherwise still
-  // be queried for real slot data even though its /book/{slug} page
-  // correctly refuses to render at all. Scoped here rather than inside
-  // computeAvailableSlots, which the authenticated staff workspace also
-  // calls and must not be changed for this public-only review.
-  if (!(await isBusinessActive(admin, params.businessId))) return [];
-  return computeAvailableSlots(admin, {
+  return publicComputeAvailableSlots(createAdminClient(), {
     businessId: params.businessId,
     serviceId: params.serviceId,
     resourceId: params.resourceId,
@@ -123,11 +76,7 @@ export async function holdPublicAppointmentAction(params: {
   patientType?: PatientType;
   notes?: string;
 }): Promise<PublicBookingResult<PublicHoldResult>> {
-  const admin = createAdminClient();
-  if (!(await isSlotActuallyAvailable(admin, params))) {
-    return { ok: false, reason: "slot_conflict", correlationId: crypto.randomUUID() };
-  }
-  return publicHoldAppointmentSlot(admin, params);
+  return publicHoldAppointmentSlot(createAdminClient(), params);
 }
 
 export async function confirmPublicAppointmentAction(params: {
@@ -150,27 +99,6 @@ export async function reschedulePublicAppointmentAction(params: {
   newStartsAt: string;
 }): Promise<PublicBookingResult<PublicRescheduleResult>> {
   const admin = createAdminClient();
-
-  // T-009.1 security fix: resolve the appointment's own service/resource
-  // via the token first (this doubles as the token check -- a wrong or
-  // absent token returns null here, exactly as public_get_appointment_by_token
-  // itself would), then require the requested newStartsAt to be a real,
-  // currently-open slot for that exact service/resource before ever
-  // calling the reschedule RPC. See isSlotActuallyAvailable above.
-  const appointment = await fetchPublicAppointmentByToken(admin, params.appointmentId, params.accessToken);
-  if (!appointment) {
-    return { ok: false, reason: "invalid_token", correlationId: crypto.randomUUID() };
-  }
-  const isValid = await isSlotActuallyAvailable(admin, {
-    businessId: appointment.businessId,
-    serviceId: appointment.serviceId,
-    resourceId: appointment.resourceId,
-    startsAt: params.newStartsAt,
-  });
-  if (!isValid) {
-    return { ok: false, reason: "slot_conflict", correlationId: crypto.randomUUID() };
-  }
-
   const result = await publicRequestAppointmentReschedule(admin, params);
   if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId);
   return result;

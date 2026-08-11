@@ -15,6 +15,7 @@ const FIELD_ERROR_FALLBACK: Record<string, string> = {
 
 export function ResourceForm({
   existingResource,
+  linkableMembers,
 }: {
   existingResource?: {
     id: string;
@@ -24,7 +25,9 @@ export function ResourceForm({
     specialty: string | null;
     bio: string | null;
     photo_url: string | null;
+    linked_user_id: string | null;
   };
+  linkableMembers: { userId: string; fullName: string | null }[];
 }) {
   const [state, formAction, isPending] = useActionState(upsertResourceAction, initialState);
 
@@ -99,6 +102,24 @@ export function ResourceForm({
           defaultValue={existingResource?.bio ?? ""}
           className="rounded border px-3 py-2"
         />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Team member account <span className="text-zinc-400">(optional)</span>
+        <select
+          name="linkedUserId"
+          defaultValue={existingResource?.linked_user_id ?? ""}
+          className="rounded border px-3 py-2"
+        >
+          <option value="">Not linked</option>
+          {linkableMembers.map((m) => (
+            <option key={m.userId} value={m.userId}>
+              {m.fullName ?? m.userId}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-zinc-500">
+          Linking gives that team member their own &ldquo;My Schedule&rdquo; view, scoped to this practitioner&apos;s appointments.
+        </span>
       </label>
       {state?.ok === false && (
         <p role="alert" className="text-sm text-red-600">

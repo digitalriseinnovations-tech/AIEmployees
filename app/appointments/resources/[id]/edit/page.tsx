@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
+import { listLinkableMembersInternal } from "@/lib/appointments/actions/resources-internal";
 import { ResourceForm } from "../../resource-form";
 import { CapabilityCheckbox } from "./capability-checkbox";
 
@@ -14,11 +15,13 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
 
   const { data: resource } = await supabase
     .from("resources")
-    .select("id, name, resource_type, title, specialty, bio, photo_url")
+    .select("id, name, resource_type, title, specialty, bio, photo_url, linked_user_id")
     .eq("id", id)
     .eq("business_id", business.businessId)
     .maybeSingle();
   if (!resource) notFound();
+
+  const linkableMembers = await listLinkableMembersInternal(supabase, business.businessId);
 
   const { data: services } = await supabase
     .from("services")
@@ -40,7 +43,7 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
         &larr; Back to resources
       </Link>
       <h1 className="text-xl font-semibold">Edit resource</h1>
-      <ResourceForm existingResource={resource} />
+      <ResourceForm existingResource={resource} linkableMembers={linkableMembers} />
 
       <section className="rounded border p-4">
         <h2 className="text-sm font-semibold">Connected services</h2>

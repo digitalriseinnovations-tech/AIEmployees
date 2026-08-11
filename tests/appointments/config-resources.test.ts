@@ -3,6 +3,7 @@ import {
   upsertResourceInternal,
   setResourceActiveInternal,
   setResourceServiceCapabilityInternal,
+  listLinkableMembersInternal,
 } from "@/lib/appointments/actions/resources-internal";
 import {
   createTestUser,
@@ -180,5 +181,96 @@ describe("upsertResourceInternal / setResourceActiveInternal / setResourceServic
 
     const { data } = await ownerA.client.from("resources").select("is_active").eq("id", created.resourceId!).single();
     expect(data?.is_active).toBe(true);
+  });
+});
+
+// T-010: practitioner account linking -- resources.linked_user_id (T-008)
+// finally gets a real write path and a real picker.
+describe("resource<->team member linking (T-010)", () => {
+  let ownerA: TestUser;
+  let memberA: TestUser;
+  let ownerB: TestUser;
+  let businessA: TestBusiness;
+  let businessB: TestBusiness;
+
+  beforeAll(async () => {
+    ownerA = await createTestUser("owner-a-linking");
+    memberA = await createTestUser("member-a-linking");
+    ownerB = await createTestUser("owner-b-linking");
+    businessA = await createTestBusiness("Linking Business A");
+    businessB = await createTestBusiness("Linking Business B");
+    await createMembership(businessA.id, ownerA.id, "owner", "active");
+    await createMembership(businessA.id, memberA.id, "member", "active");
+    await createMembership(businessB.id, ownerB.id, "owner", "active");
+    // upsertResourceInternal requires an active location to create a new
+    // resource (see resources-internal.ts) -- unrelated to linking itself,
+    // but required setup for this describe block's "create with linkedUserId" tests.
+    await createTestLocation(businessA.id);
+  });
+
+  afterAll(async () => {
+    await cleanupTestBusiness(businessA.id);
+    await cleanupTestBusiness(businessB.id);
+    await cleanupTestUser(ownerA.id);
+    await cleanupTestUser(memberA.id);
+    await cleanupTestUser(ownerB.id);
+  });
+
+  it("listLinkableMembersInternal returns active teammates for an owner/admin caller", async () => {
+    const members = await listLinkableMembersInternal(ownerA.client, businessA.id);
+    expect(members.map((m) => m.userId)).toEqual(expect.arrayContaining([ownerA.id, memberA.id]));
+  });
+
+  it("listLinkableMembersInternal never returns another business's members", async () => {
+    const members = await listLinkableMembersInternal(ownerA.client, businessA.id);
+    expect(members.map((m) => m.userId)).not.toContain(ownerB.id);
+  });
+
+  it("listLinkableMembersInternal returns an empty list for a non-owner/admin caller (fail-safe, not an error)", async () => {
+    const members = await listLinkableMembersInternal(memberA.client, businessA.id);
+    expect(members).toEqual([]);
+  });
+
+  it("upsertResourceInternal links a resource to a real active member of the same business", async () => {
+    const created = await upsertResourceInternal(ownerA.client, businessA.id, {
+      name: "Dr. Linked",
+      resourceType: "person",
+      linkedUserId: memberA.id,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const { data } = await ownerA.client.from("resources").select("linked_user_id").eq("id", created.resourceId!).single();
+    expect(data?.linked_user_id).toBe(memberA.id);
+  });
+
+  it("upsertResourceInternal rejects a linkedUserId that is not an active member of this business (cross-tenant)", async () => {
+    const result = await upsertResourceInternal(ownerA.client, businessA.id, {
+      name: "Dr. Cross Tenant",
+      resourceType: "person",
+      linkedUserId: ownerB.id,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("invalid_input");
+  });
+
+  it("an empty linkedUserId clears an existing link", async () => {
+    const created = await upsertResourceInternal(ownerA.client, businessA.id, {
+      name: "Dr. Unlink Me",
+      resourceType: "person",
+      linkedUserId: memberA.id,
+    });
+    if (!created.ok) throw new Error("setup failed");
+
+    const updated = await upsertResourceInternal(ownerA.client, businessA.id, {
+      resourceId: created.resourceId,
+      name: "Dr. Unlink Me",
+      resourceType: "person",
+      linkedUserId: "",
+    });
+    expect(updated.ok).toBe(true);
+
+    const { data } = await ownerA.client.from("resources").select("linked_user_id").eq("id", created.resourceId!).single();
+    expect(data?.linked_user_id).toBeNull();
   });
 });

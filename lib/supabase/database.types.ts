@@ -482,6 +482,7 @@ export type Database = {
           created_at: string
           id: string
           notification_type: string
+          provider_message_id: string | null
           recipient_contact_id: string
           sent_at: string | null
           status: string
@@ -496,6 +497,7 @@ export type Database = {
           created_at?: string
           id?: string
           notification_type: string
+          provider_message_id?: string | null
           recipient_contact_id: string
           sent_at?: string | null
           status?: string
@@ -510,6 +512,7 @@ export type Database = {
           created_at?: string
           id?: string
           notification_type?: string
+          provider_message_id?: string | null
           recipient_contact_id?: string
           sent_at?: string | null
           status?: string
@@ -791,6 +794,10 @@ export type Database = {
           held_until: string
         }[]
       }
+      is_active_business_member: {
+        Args: { p_business_id: string; p_user_id: string }
+        Returns: boolean
+      }
       is_business_member:
         | {
             Args: { allowed_statuses?: string[]; target_business_id: string }
@@ -804,6 +811,13 @@ export type Database = {
             }
             Returns: boolean
           }
+      list_business_members_for_linking: {
+        Args: { p_business_id: string }
+        Returns: {
+          full_name: string
+          user_id: string
+        }[]
+      }
       log_audit_event: {
         Args: {
           p_business_id?: string

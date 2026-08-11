@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { resolvePeriod, type PeriodPreset } from "@/lib/appointments/workspace/period";
 import { computeDashboard } from "@/lib/appointments/workspace/dashboard";
+import { DAY_LABELS } from "@/lib/appointments/day-labels";
 import { DashboardFilters } from "./dashboard-filters";
 import { TrendChart } from "./trend-chart";
 
@@ -28,6 +29,11 @@ function formatPercent(n: number) {
   return `${Math.round(n * 100)}%`;
 }
 
+function formatLeadTime(hours: number): string {
+  if (hours < 48) return `${Math.round(hours)}h`;
+  return `${(hours / 24).toFixed(1)}d`;
+}
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const business = await resolveActiveBusinessOrRedirect();
@@ -45,7 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }),
   ]);
 
-  const { kpis, doctorPerformance, trend, patientSplit, today } = dashboard;
+  const { kpis, doctorPerformance, trend, patientSplit, today, insights } = dashboard;
 
   const kpiCards = [
     { label: "Total", value: kpis.total },
@@ -77,6 +83,35 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <RateCard label="Cancellation rate" value={kpis.cancellationRate} />
           <RateCard label="No-show rate" value={kpis.noShowRate} />
         </div>
+      </section>
+
+      <section className="rounded-xl border border-zinc-200 bg-white p-5">
+        <p className="mb-3 text-sm font-semibold text-zinc-900">Insights</p>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <InsightStat label="Conversion rate" value={formatPercent(insights.conversionRate)} />
+          <InsightStat label="Upcoming" value={String(insights.upcomingCount)} />
+          <InsightStat label="Avg per practitioner" value={insights.averageAppointmentsPerPractitioner.toFixed(1)} />
+          <InsightStat
+            label="Top practitioner"
+            value={insights.topPractitioner ? `${insights.topPractitioner.resourceName} (${insights.topPractitioner.total})` : "—"}
+          />
+          <InsightStat
+            label="Busiest day"
+            value={insights.busiestDayOfWeek ? `${DAY_LABELS[insights.busiestDayOfWeek.dayOfWeek]} (${insights.busiestDayOfWeek.count})` : "—"}
+          />
+          <InsightStat
+            label="Busiest service"
+            value={insights.busiestService ? `${insights.busiestService.serviceName} (${insights.busiestService.count})` : "—"}
+          />
+          <InsightStat
+            label="Avg booking lead time"
+            value={insights.averageBookingLeadTimeHours !== null ? formatLeadTime(insights.averageBookingLeadTimeHours) : "—"}
+          />
+          <InsightStat
+            label="Patient growth"
+            value={`${insights.patientGrowth.newPatients} new · ${insights.patientGrowth.returningPatients} returning`}
+          />
+        </dl>
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5">
@@ -125,7 +160,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {doctorPerformance.map((row) => (
                   <tr key={row.resourceId} className="border-b border-zinc-50 last:border-0">
-                    <td className="py-2.5 pr-4 font-medium text-zinc-900">{row.resourceName}</td>
+                    <td className="py-2.5 pr-4 font-medium text-zinc-900">
+                      <Link href={`/appointments/workspace/practitioners/${row.resourceId}`} className="hover:underline">
+                        {row.resourceName}
+                      </Link>
+                    </td>
                     <td className="px-3 py-2.5 text-zinc-700">{row.total}</td>
                     <td className="px-3 py-2.5 text-zinc-700">{row.completed}</td>
                     <td className="px-3 py-2.5 text-zinc-700">{row.cancelled}</td>
@@ -235,6 +274,17 @@ function RateCard({ label, value }: { label: string; value: number }) {
     <div className="rounded-xl border border-zinc-200 bg-white p-4">
       <p className="text-xl font-semibold text-zinc-900">{formatPercent(value)}</p>
       <p className="mt-0.5 text-sm text-zinc-500">{label}</p>
+    </div>
+  );
+}
+
+function InsightStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium text-zinc-400">{label}</dt>
+      <dd className="mt-0.5 truncate text-sm font-semibold text-zinc-900" title={value}>
+        {value}
+      </dd>
     </div>
   );
 }

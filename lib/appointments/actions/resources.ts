@@ -37,6 +37,7 @@ export async function upsertResourceAction(
     specialty: formData.get("specialty"),
     bio: formData.get("bio"),
     photoUrl: formData.get("photoUrl"),
+    linkedUserId: formData.get("linkedUserId"),
   });
 
   if (!result.ok) return result;

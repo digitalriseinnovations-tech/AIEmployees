@@ -24,6 +24,9 @@ const resourceSchema = z.object({
   specialty: z.string().trim().max(160).optional(),
   bio: z.string().trim().max(1000).optional(),
   photoUrl: z.union([z.string().trim().url("Enter a valid URL"), z.literal("")]).optional(),
+  // Empty string means "unlink" -- a plain <select> has no clean way to
+  // submit `null` directly, so the form sends "" and this maps it.
+  linkedUserId: z.union([z.string().uuid(), z.literal("")]).optional(),
 });
 
 /** INTERNAL implementation only -- see location-internal.ts for the pattern this follows. */
@@ -38,6 +41,7 @@ export async function upsertResourceInternal(
     specialty?: unknown;
     bio?: unknown;
     photoUrl?: unknown;
+    linkedUserId?: unknown;
   },
 ): Promise<ResourceActionResult> {
   const authz = await requireTenantContextInternal(businessId, supabase, {
@@ -52,6 +56,7 @@ export async function upsertResourceInternal(
     specialty: input.specialty,
     bio: input.bio,
     photoUrl: input.photoUrl,
+    linkedUserId: input.linkedUserId,
   });
   if (!parsed.success) {
     const flat = parsed.error.flatten().fieldErrors;
@@ -62,11 +67,28 @@ export async function upsertResourceInternal(
     };
   }
 
+  // A linkedUserId, when supplied, must be an active member of THIS
+  // business -- never trusted as-is (the <select> is populated from
+  // list_business_members_for_linking, which is already business-scoped,
+  // but this is server-side defense in depth against a tampered submission).
+  // Uses is_active_business_member (T-010) rather than a plain table query
+  // on the caller's own client: business_memberships_select_own (T-001)
+  // only lets a user read their OWN membership row, so a direct query here
+  // would always find nothing for a teammate other than the caller.
+  if (parsed.data.linkedUserId) {
+    const { data: isActiveMember } = await supabase.rpc("is_active_business_member", {
+      p_business_id: businessId,
+      p_user_id: parsed.data.linkedUserId,
+    });
+    if (!isActiveMember) return { ok: false, reason: "invalid_input" };
+  }
+
   const profileFields = {
     title: parsed.data.title || null,
     specialty: parsed.data.specialty || null,
     bio: parsed.data.bio || null,
     photo_url: parsed.data.photoUrl || null,
+    linked_user_id: parsed.data.linkedUserId || null,
   };
 
   if (input.resourceId) {
@@ -101,6 +123,24 @@ export async function upsertResourceInternal(
   if (error || !created) return { ok: false, reason: "server_error" };
 
   return { ok: true, resourceId: created.id };
+}
+
+export type LinkableMember = { userId: string; fullName: string | null };
+
+/**
+ * Powers the "link this practitioner to a team member" picker. Delegates
+ * entirely to list_business_members_for_linking (T-010) -- profiles has
+ * no cross-member read grant otherwise (profiles_select_own, T-001), so
+ * this RPC is the only way an owner/admin can see teammates' display
+ * names at all. Returns an empty list rather than an error for a
+ * non-owner/admin caller (the RPC's own fail-safe design), so this is
+ * intentionally not gated by requireTenantContextInternal here -- the
+ * page that calls this already restricts the whole "resources" section to
+ * canEditConfiguration() roles.
+ */
+export async function listLinkableMembersInternal(supabase: Client, businessId: string): Promise<LinkableMember[]> {
+  const { data } = await supabase.rpc("list_business_members_for_linking", { p_business_id: businessId });
+  return (data ?? []).map((row) => ({ userId: row.user_id, fullName: row.full_name }));
 }
 
 /** No hard delete -- same reasoning as services (resources are ON DELETE RESTRICT-referenced by appointments). */

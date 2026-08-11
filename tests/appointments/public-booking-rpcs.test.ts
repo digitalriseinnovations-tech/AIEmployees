@@ -15,6 +15,21 @@ import {
   type TestBusiness,
 } from "../setup/fixtures";
 
+// Every startsAt in this file is computed relative to "now" (never a
+// hardcoded date) and kept well inside the 60-day booking horizon
+// (lib/appointments/availability.ts's DEFAULT_BOOKING_HORIZON_DAYS) --
+// publicHoldAppointmentSlot now re-validates every requested time against
+// real, currently-open availability (T-009.1 / T-010), so a hardcoded
+// future date that was safely "in the future" when this file was written
+// eventually drifts past the horizon as real time passes and starts
+// failing for a reason that has nothing to do with what each test is
+// actually checking.
+function daysFromNow(days: number, hour = 9, minute = 0): string {
+  const d = new Date(Date.now() + days * 86_400_000);
+  d.setUTCHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
 // The new public_* RPCs have EXECUTE revoked from anon AND authenticated --
 // they are only ever reachable via the service-role admin client, called
 // from server-only Next.js code (lib/appointments/actions/public-booking.ts).
@@ -58,7 +73,7 @@ describe("public booking RPCs", () => {
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: "2026-10-01T09:00:00Z",
+      startsAt: daysFromNow(3),
       patientType: "new_patient",
     });
     expect(holdResult.ok).toBe(true);
@@ -107,7 +122,7 @@ describe("public booking RPCs", () => {
   });
 
   it("unavailable slot: two concurrent holds on the same resource/time -- exactly one succeeds, the other is a slot_conflict, never a thrown error", async () => {
-    const starts = "2026-10-02T09:00:00Z";
+    const starts = daysFromNow(4);
     const [a, b] = await Promise.all([
       publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: starts }),
       publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: starts }),
@@ -126,7 +141,7 @@ describe("public booking RPCs", () => {
       businessId: suspended.id,
       serviceId: setup.service.id,
       resourceId: setup.resource.id,
-      startsAt: "2026-10-03T09:00:00Z",
+      startsAt: daysFromNow(5),
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("clinic_not_found");
@@ -139,14 +154,14 @@ describe("public booking RPCs", () => {
       businessId: crypto.randomUUID(),
       serviceId,
       resourceId,
-      startsAt: "2026-10-03T10:00:00Z",
+      startsAt: daysFromNow(5, 10),
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("clinic_not_found");
   });
 
   it("cancelled slot: cancelling a confirmed booking frees the slot for a new booking at the exact same time", async () => {
-    const starts = "2026-10-04T09:00:00Z";
+    const starts = daysFromNow(6);
     const firstHold = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: starts });
     if (!firstHold.ok) throw new Error("setup failed");
     const firstConfirm = await publicConfirmAppointmentHold(admin, {
@@ -174,12 +189,9 @@ describe("public booking RPCs", () => {
   });
 
   it("any available practitioner: computeAvailableSlots (the existing engine, unmodified) resolves a bookable resource deterministically", async () => {
-    const slots = await computeAvailableSlots(admin, {
-      businessId: business.id,
-      serviceId,
-      dateFrom: new Date("2026-10-05T00:00:00Z"),
-      dateTo: new Date("2026-10-06T00:00:00Z"),
-    });
+    const dateFrom = new Date(daysFromNow(7, 0, 0));
+    const dateTo = new Date(dateFrom.getTime() + 86_400_000);
+    const slots = await computeAvailableSlots(admin, { businessId: business.id, serviceId, dateFrom, dateTo });
     expect(slots.length).toBeGreaterThan(0);
     const chosen = slots[0];
     expect([resourceId, resourceId2]).toContain(chosen.resourceId);
@@ -204,20 +216,28 @@ describe("public booking RPCs", () => {
       businessId: business.id,
       serviceId,
       resourceId: unlinkedResource!.id,
-      startsAt: "2026-10-06T09:00:00Z",
+      startsAt: daysFromNow(8),
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe("invalid_request");
+    // The availability re-validation pre-check (T-009.1/T-010) runs before
+    // the RPC's own "resource does not offer this service" check -- an
+    // unlinked resource trivially has zero genuine availability for this
+    // service, so it's caught as slot_conflict rather than the RPC's more
+    // specific invalid_request. Safety is identical either way; see the
+    // comment on publicHoldAppointmentSlot.
+    if (!result.ok) expect(result.reason).toBe("slot_conflict");
   });
 
   it("new patient vs existing patient: patient_type is stored, and an existing contact (matched by email) is reused rather than duplicated", async () => {
     const email = `returning-${crypto.randomUUID()}@example.test`;
+    const starts1 = daysFromNow(9);
+    const starts2 = daysFromNow(9, 10);
 
     const firstHold = await publicHoldAppointmentSlot(admin, {
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: "2026-10-07T09:00:00Z",
+      startsAt: starts1,
       patientType: "new_patient",
     });
     if (!firstHold.ok) throw new Error("setup failed");
@@ -234,7 +254,7 @@ describe("public booking RPCs", () => {
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: "2026-10-07T10:00:00Z",
+      startsAt: starts2,
       patientType: "existing_patient",
     });
     if (!secondHold.ok) throw new Error("setup failed");
@@ -261,16 +281,18 @@ describe("public booking RPCs", () => {
       businessId: business.id, // this business...
       serviceId: otherSetup.service.id, // ...but the OTHER business's service
       resourceId: otherSetup.resource.id,
-      startsAt: "2026-10-08T09:00:00Z",
+      startsAt: daysFromNow(10),
     });
     expect(crossTenantHold.ok).toBe(false);
-    if (!crossTenantHold.ok) expect(crossTenantHold.reason).toBe("invalid_request");
+    // See the "specific practitioner" test above -- the availability
+    // pre-check catches this cross-tenant mismatch first, as slot_conflict.
+    if (!crossTenantHold.ok) expect(crossTenantHold.reason).toBe("slot_conflict");
 
     await cleanupTestBusiness(otherBusiness.id);
   });
 
   it("duplicate booking attempts: confirming the same hold a second time fails cleanly instead of double-confirming", async () => {
-    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: "2026-10-09T09:00:00Z" });
+    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: daysFromNow(11) });
     if (!holdResult.ok) throw new Error("setup failed");
 
     const first = await publicConfirmAppointmentHold(admin, {
@@ -295,7 +317,7 @@ describe("public booking RPCs", () => {
   });
 
   it("access-token authorization: confirming with the wrong token is rejected", async () => {
-    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: "2026-10-10T09:00:00Z" });
+    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: daysFromNow(12) });
     if (!holdResult.ok) throw new Error("setup failed");
 
     const result = await publicConfirmAppointmentHold(admin, {
@@ -309,7 +331,9 @@ describe("public booking RPCs", () => {
   });
 
   it("reschedule via token: moves a confirmed appointment; the wrong token is rejected", async () => {
-    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: "2026-10-11T09:00:00Z" });
+    const originalStart = daysFromNow(13);
+    const newStart = daysFromNow(13, 14);
+    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: originalStart });
     if (!holdResult.ok) throw new Error("setup failed");
     const confirmResult = await publicConfirmAppointmentHold(admin, {
       appointmentId: holdResult.value.appointmentId,
@@ -322,7 +346,7 @@ describe("public booking RPCs", () => {
     const wrongToken = await publicRequestAppointmentReschedule(admin, {
       appointmentId: holdResult.value.appointmentId,
       accessToken: "wrong-token",
-      newStartsAt: "2026-10-11T14:00:00Z",
+      newStartsAt: newStart,
     });
     expect(wrongToken.ok).toBe(false);
     if (!wrongToken.ok) expect(wrongToken.reason).toBe("invalid_token");
@@ -330,18 +354,18 @@ describe("public booking RPCs", () => {
     const rescheduleResult = await publicRequestAppointmentReschedule(admin, {
       appointmentId: holdResult.value.appointmentId,
       accessToken: holdResult.value.accessToken,
-      newStartsAt: "2026-10-11T14:00:00Z",
+      newStartsAt: newStart,
     });
     expect(rescheduleResult.ok).toBe(true);
-    if (rescheduleResult.ok) expect(new Date(rescheduleResult.value.startsAt).toISOString()).toBe("2026-10-11T14:00:00.000Z");
+    if (rescheduleResult.ok) expect(new Date(rescheduleResult.value.startsAt).toISOString()).toBe(newStart);
 
     const { data: appointment } = await admin.from("appointments").select("status, starts_at").eq("id", holdResult.value.appointmentId).single();
     expect(appointment?.status).toBe("confirmed");
-    expect(new Date(appointment!.starts_at).toISOString()).toBe("2026-10-11T14:00:00.000Z");
+    expect(new Date(appointment!.starts_at).toISOString()).toBe(newStart);
   });
 
   it("cancel via token: the wrong token is rejected, the correct token cancels", async () => {
-    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: "2026-10-12T09:00:00Z" });
+    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: daysFromNow(14) });
     if (!holdResult.ok) throw new Error("setup failed");
     const confirmResult = await publicConfirmAppointmentHold(admin, {
       appointmentId: holdResult.value.appointmentId,
@@ -365,7 +389,7 @@ describe("public booking RPCs", () => {
   });
 
   it("fetchPublicAppointmentByToken: returns null for a wrong token or a missing appointment, never distinguishing the two", async () => {
-    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: "2026-10-13T09:00:00Z" });
+    const holdResult = await publicHoldAppointmentSlot(admin, { businessId: business.id, serviceId, resourceId, startsAt: daysFromNow(15) });
     if (!holdResult.ok) throw new Error("setup failed");
 
     const wrongToken = await fetchPublicAppointmentByToken(admin, holdResult.value.appointmentId, "wrong-token");

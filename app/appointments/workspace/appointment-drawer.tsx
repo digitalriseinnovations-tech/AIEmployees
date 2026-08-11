@@ -82,7 +82,13 @@ export function AppointmentDrawer({ detail, closeHref }: { detail: AppointmentDe
 
           <section className="flex flex-col gap-1.5 text-sm">
             <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Patient</p>
-            <p className="font-medium text-zinc-900">{detail.contactName ?? "Unknown"}</p>
+            {detail.contactId ? (
+              <Link href={`/appointments/workspace/patients/${detail.contactId}`} className="font-medium text-zinc-900 hover:underline">
+                {detail.contactName ?? "Unknown"}
+              </Link>
+            ) : (
+              <p className="font-medium text-zinc-900">{detail.contactName ?? "Unknown"}</p>
+            )}
             {detail.contactEmail && <p className="text-zinc-500">{detail.contactEmail}</p>}
             {detail.contactPhone && <p className="text-zinc-500">{detail.contactPhone}</p>}
           </section>

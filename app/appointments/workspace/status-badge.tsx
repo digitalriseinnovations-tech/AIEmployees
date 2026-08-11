@@ -35,3 +35,23 @@ export function PatientTypeBadge({ patientType }: { patientType: string | null }
     </span>
   );
 }
+
+/** True only when appointment_events shows a real 'appointment.rescheduled' entry for this appointment -- never inferred. */
+export function RescheduledBadge({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
+      Rescheduled
+    </span>
+  );
+}
+
+/** Confirmed, but ends_at has already passed with no completed/no_show set -- the practitioner-facing framing of the same "never auto-complete" rule the owner dashboard's "requiring attention" panel already enforces. */
+export function LateIndicator({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
+      Needs a status
+    </span>
+  );
+}

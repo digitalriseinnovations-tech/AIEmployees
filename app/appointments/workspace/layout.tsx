@@ -2,22 +2,28 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { computeAppointmentReadiness } from "@/lib/appointments/readiness";
+import { requireUser } from "@/lib/auth/tenant-context";
+import { fetchLinkedResource } from "@/lib/appointments/workspace/practitioner-queries";
 import { WorkspaceNav } from "./workspace-nav";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const business = await resolveActiveBusinessOrRedirect();
   const supabase = await createClient();
   const readiness = await computeAppointmentReadiness(supabase, business.businessId);
+  const userResult = await requireUser();
+  const linkedResource = userResult.ok ? await fetchLinkedResource(supabase, business.businessId, userResult.value.userId) : null;
 
   return (
     <div className="min-h-full bg-zinc-50">
       <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="text-sm font-semibold tracking-tight text-zinc-900">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-y-2 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-6">
+            <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight text-zinc-900">
               {business.businessName}
             </Link>
-            <WorkspaceNav />
+            <div className="min-w-0 overflow-x-auto">
+              <WorkspaceNav showMySchedule={linkedResource !== null} />
+            </div>
           </div>
           <div className="flex items-center gap-3">
             {readiness.status !== "ready" && (

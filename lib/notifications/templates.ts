@@ -72,6 +72,25 @@ export function rescheduleEmail(params: AppointmentEmailParams): EmailContent {
   };
 }
 
+export function reminderEmail(params: AppointmentEmailParams & { hoursBefore: 24 | 2 }): EmailContent {
+  const when = formatWhen(params.startsAt, params.timezone);
+  const label = params.hoursBefore === 24 ? "tomorrow" : "soon";
+  return {
+    subject: `Reminder: ${params.serviceName} ${label} at ${params.businessName}`,
+    html: wrap(
+      params.hoursBefore === 24 ? "Your appointment is tomorrow" : "Your appointment is coming up",
+      `<div style="${CARD_STYLE}">
+        <p style="margin: 0 0 4px; font-weight: 500;">${params.serviceName}</p>
+        <p style="margin: 0 0 4px; color: #52525b;">with ${params.resourceName}</p>
+        <p style="margin: 0;">${when}</p>
+      </div>
+      <p style="color: #52525b; font-size: 14px;">Need to reschedule or cancel?</p>
+      <a href="${params.manageUrl}" style="${BUTTON_STYLE}">Manage your booking</a>`,
+    ),
+    text: `Reminder: your appointment is ${label}.\n\n${params.serviceName} with ${params.resourceName}\n${when}\n\nManage your booking: ${params.manageUrl}`,
+  };
+}
+
 export function cancellationEmail(params: Omit<AppointmentEmailParams, "manageUrl">): EmailContent {
   const when = formatWhen(params.startsAt, params.timezone);
   return {

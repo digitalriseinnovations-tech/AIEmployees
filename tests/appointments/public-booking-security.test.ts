@@ -19,6 +19,19 @@ import {
   type TestBusiness,
 } from "../setup/fixtures";
 
+// Every "near future" startsAt in this file is computed relative to "now"
+// and kept well inside the 60-day booking horizon -- see the identical
+// comment in public-booking-rpcs.test.ts for why a hardcoded future date
+// eventually goes stale as real time passes. The genuinely-in-the-past
+// (2020) and genuinely-beyond-any-reasonable-horizon (2099) dates below
+// are deliberately absolute: their entire purpose is "always clearly
+// invalid", which a fixed date already guarantees forever.
+function daysFromNow(days: number, hour = 9, minute = 0): string {
+  const d = new Date(Date.now() + days * 86_400_000);
+  d.setUTCHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
 // T-009.1 security review: adversarial tests for the public booking
 // boundary. These exercise the SERVER ACTION layer (lib/appointments/
 // actions/public-booking.ts), not just the RPC layer already covered by
@@ -94,23 +107,22 @@ describe("public booking security: availability re-validation (T-009.1 fix)", ()
   });
 
   it("holdPublicAppointmentAction succeeds for a startsAt that genuinely is a real, currently-open slot", async () => {
-    const future = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
-    future.setUTCHours(9, 0, 0, 0);
     const result = await holdPublicAppointmentAction({
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: future.toISOString(),
+      startsAt: daysFromNow(5),
     });
     expect(result.ok).toBe(true);
   });
 
   it("reschedulePublicAppointmentAction rejects an arbitrary newStartsAt the same way", async () => {
+    const originalStart = daysFromNow(16);
     const holdResult = await publicHoldAppointmentSlot(admin, {
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: "2026-12-01T09:00:00Z",
+      startsAt: originalStart,
     });
     if (!holdResult.ok) throw new Error("setup failed");
     const confirmResult = await publicConfirmAppointmentHold(admin, {
@@ -130,7 +142,7 @@ describe("public booking security: availability re-validation (T-009.1 fix)", ()
     if (!result.ok) expect(result.reason).toBe("slot_conflict");
 
     const { data: appointment } = await admin.from("appointments").select("starts_at").eq("id", holdResult.value.appointmentId).single();
-    expect(new Date(appointment!.starts_at).toISOString()).toBe("2026-12-01T09:00:00.000Z"); // unchanged
+    expect(new Date(appointment!.starts_at).toISOString()).toBe(originalStart); // unchanged
   });
 
   it("fetchPublicAvailabilityAction returns no slots for a suspended business, even with an otherwise-valid businessId/serviceId", async () => {
@@ -156,7 +168,7 @@ describe("public booking security: availability re-validation (T-009.1 fix)", ()
         p_business_id: business.id,
         p_service_id: serviceId,
         p_resource_id: resourceId,
-        p_starts_at: new Date(Date.now() + 6 * 86400000).toISOString(),
+        p_starts_at: daysFromNow(6),
         p_hold_minutes: 999999,
       },
     );
@@ -188,7 +200,7 @@ describe("public booking security: input validation (T-009.1 fix)", () => {
   }
 
   it("rejects an oversized contact name", async () => {
-    const hold = await freshHold("2026-12-02T09:00:00Z");
+    const hold = await freshHold(daysFromNow(20));
     const result = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.appointmentId,
       accessToken: hold.accessToken,
@@ -199,7 +211,7 @@ describe("public booking security: input validation (T-009.1 fix)", () => {
   });
 
   it("rejects a malformed email address", async () => {
-    const hold = await freshHold("2026-12-02T10:00:00Z");
+    const hold = await freshHold(daysFromNow(20, 10));
     const result = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.appointmentId,
       accessToken: hold.accessToken,
@@ -214,12 +226,12 @@ describe("public booking security: input validation (T-009.1 fix)", () => {
       businessId: business.id,
       serviceId,
       resourceId,
-      startsAt: "2026-12-02T11:00:00Z",
+      startsAt: daysFromNow(20, 11),
       notes: "x".repeat(1001),
     });
     expect(holdResult.ok).toBe(false);
 
-    const hold = await freshHold("2026-12-02T12:00:00Z");
+    const hold = await freshHold(daysFromNow(20, 12));
     const confirmResult = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.appointmentId,
       accessToken: hold.accessToken,
@@ -231,7 +243,7 @@ describe("public booking security: input validation (T-009.1 fix)", () => {
   });
 
   it("rejects an oversized cancellation reason", async () => {
-    const hold = await freshHold("2026-12-02T13:00:00Z");
+    const hold = await freshHold(daysFromNow(20, 13));
     const confirmResult = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.appointmentId,
       accessToken: hold.accessToken,
@@ -254,7 +266,7 @@ describe("public booking security: input validation (T-009.1 fix)", () => {
   });
 
   it("accepts a normal, well-formed submission (the validation is not overly strict)", async () => {
-    const hold = await freshHold("2026-12-02T14:00:00Z");
+    const hold = await freshHold(daysFromNow(20, 14));
     const result = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.appointmentId,
       accessToken: hold.accessToken,
@@ -293,7 +305,7 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("valid appointment ID + wrong token is rejected", async () => {
-    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T09:00:00Z" });
+    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25) });
     if (!hold.ok) throw new Error("setup failed");
     const result = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.value.appointmentId,
@@ -306,8 +318,8 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("wrong appointment ID + a real, currently-valid token (from a different appointment) is rejected", async () => {
-    const holdA = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T10:00:00Z" });
-    const holdOther = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T11:00:00Z" });
+    const holdA = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 10) });
+    const holdOther = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 11) });
     if (!holdA.ok || !holdOther.ok) throw new Error("setup failed");
 
     // holdOther's real token, presented against holdA's appointment id.
@@ -322,8 +334,8 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("a token minted for clinic A's appointment cannot operate on any of clinic B's appointments", async () => {
-    const holdA = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T12:00:00Z" });
-    const holdB = await publicHoldAppointmentSlot(admin, { businessId: businessB.id, serviceId: serviceIdB, resourceId: resourceIdB, startsAt: "2026-12-03T12:00:00Z" });
+    const holdA = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 12) });
+    const holdB = await publicHoldAppointmentSlot(admin, { businessId: businessB.id, serviceId: serviceIdB, resourceId: resourceIdB, startsAt: daysFromNow(25, 12) });
     if (!holdA.ok || !holdB.ok) throw new Error("setup failed");
 
     const result = await publicConfirmAppointmentHold(admin, {
@@ -342,7 +354,7 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("a malformed token (wrong shape, wrong length, non-hex) never throws, just fails cleanly", async () => {
-    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T13:00:00Z" });
+    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 13) });
     if (!hold.ok) throw new Error("setup failed");
 
     for (const malformed of ["", "not-hex-!!!", "a".repeat(5000), "<script>alert(1)</script>", "' OR '1'='1"]) {
@@ -357,7 +369,7 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("a missing token (undefined) is rejected, never treated as a wildcard match", async () => {
-    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T14:00:00Z" });
+    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 14) });
     if (!hold.ok) throw new Error("setup failed");
 
     const { error } = await admin.rpc("public_confirm_appointment_hold", {
@@ -371,7 +383,7 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("a cancelled appointment's token can no longer reschedule or cancel again (cancelled-token reuse)", async () => {
-    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T15:00:00Z" });
+    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 15) });
     if (!hold.ok) throw new Error("setup failed");
     const confirm = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.value.appointmentId,
@@ -386,7 +398,7 @@ describe("public booking security: token negative tests", () => {
     const rescheduleAttempt = await publicRequestAppointmentReschedule(admin, {
       appointmentId: hold.value.appointmentId,
       accessToken: hold.value.accessToken,
-      newStartsAt: "2026-12-04T09:00:00Z",
+      newStartsAt: daysFromNow(26),
     });
     expect(rescheduleAttempt.ok).toBe(false);
     if (!rescheduleAttempt.ok) expect(rescheduleAttempt.reason).toBe("not_confirmed");
@@ -397,7 +409,7 @@ describe("public booking security: token negative tests", () => {
   });
 
   it("repeated reschedule requests are each independently valid or rejected, never silently duplicated", async () => {
-    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: "2026-12-03T16:00:00Z" });
+    const hold = await publicHoldAppointmentSlot(admin, { businessId: businessA.id, serviceId: serviceIdA, resourceId: resourceIdA, startsAt: daysFromNow(25, 16) });
     if (!hold.ok) throw new Error("setup failed");
     const confirm = await publicConfirmAppointmentHold(admin, {
       appointmentId: hold.value.appointmentId,
@@ -407,10 +419,20 @@ describe("public booking security: token negative tests", () => {
     });
     if (!confirm.ok) throw new Error("setup failed");
 
-    const first = await publicRequestAppointmentReschedule(admin, { appointmentId: hold.value.appointmentId, accessToken: hold.value.accessToken, newStartsAt: "2026-12-05T09:00:00Z" });
+    // Two DISTINCT target times, not the same one twice -- rescheduling
+    // to the exact time an appointment is already AT is correctly
+    // rejected by the availability re-validation (T-009.1/T-010): that
+    // instant is "occupied" by the appointment's own current booking, so
+    // computeAvailableSlots never offers it as a fresh candidate. This
+    // test's actual point -- that repeated real reschedules are each
+    // logged individually, never silently merged or duplicated -- is
+    // exercised just as well with two different times.
+    const firstTime = daysFromNow(27);
+    const secondTime = daysFromNow(28);
+    const first = await publicRequestAppointmentReschedule(admin, { appointmentId: hold.value.appointmentId, accessToken: hold.value.accessToken, newStartsAt: firstTime });
     expect(first.ok).toBe(true);
-    const second = await publicRequestAppointmentReschedule(admin, { appointmentId: hold.value.appointmentId, accessToken: hold.value.accessToken, newStartsAt: "2026-12-05T09:00:00Z" });
-    expect(second.ok).toBe(true); // same target time -- a legitimate no-op reschedule, not an error
+    const second = await publicRequestAppointmentReschedule(admin, { appointmentId: hold.value.appointmentId, accessToken: hold.value.accessToken, newStartsAt: secondTime });
+    expect(second.ok).toBe(true);
 
     const { data: events } = await admin.from("appointment_events").select("event_type").eq("appointment_id", hold.value.appointmentId).eq("event_type", "appointment.rescheduled");
     expect(events).toHaveLength(2); // each real transition is logged individually, not suppressed or merged

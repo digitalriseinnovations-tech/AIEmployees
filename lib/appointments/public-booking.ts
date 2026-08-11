@@ -1,6 +1,7 @@
 import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { PatientType } from "@/lib/appointments/booking";
+import { computeAvailableSlots, type AvailableSlot } from "@/lib/appointments/availability";
 
 type Client = SupabaseClient<Database>;
 
@@ -67,6 +68,65 @@ function newCorrelationId(): string {
   return crypto.randomUUID();
 }
 
+/**
+ * T-009.1 security fix, T-010: moved to this shared module (rather than
+ * living only in the Server Action layer) so EVERY caller of
+ * publicHoldAppointmentSlot / publicRequestAppointmentReschedule gets
+ * this guarantee automatically and it cannot be bypassed by calling this
+ * lower layer directly -- which is exactly what lib/appointments/ai-core.ts
+ * (T-010) now does. Neither public_hold_appointment_slot nor
+ * public_request_appointment_reschedule independently re-check minimum
+ * notice, booking horizon, or working hours -- like their staff-facing
+ * counterparts, they only guarantee no double-booking (the exclusion
+ * constraint), trusting the caller's startsAt to already be a real,
+ * on-grid, in-hours slot. Re-runs the exact same, already-existing
+ * computeAvailableSlots (no duplicated logic) for the single UTC calendar
+ * day containing the requested instant, and requires an exact match. A
+ * benign TOCTOU race between this check and the RPC's own insert is fine
+ * and expected: the exclusion constraint remains the sole source of
+ * truth for conflict-safety.
+ */
+async function isSlotActuallyAvailable(
+  supabase: Client,
+  params: { businessId: string; serviceId: string; resourceId: string; startsAt: string },
+): Promise<boolean> {
+  const target = new Date(params.startsAt);
+  if (Number.isNaN(target.getTime())) return false;
+
+  const dateFrom = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate()));
+  const dateTo = new Date(dateFrom.getTime() + 24 * 60 * 60 * 1000);
+  const slots = await computeAvailableSlots(supabase, {
+    businessId: params.businessId,
+    serviceId: params.serviceId,
+    resourceId: params.resourceId,
+    dateFrom,
+    dateTo,
+  });
+  return slots.some((s) => s.resourceId === params.resourceId && s.startsAt === target.toISOString());
+}
+
+/**
+ * The public-facing (business-active-gated) counterpart to
+ * computeAvailableSlots, for surfaces that let a caller BROWSE
+ * availability (the booking widget's slot picker, ai-core.ts's
+ * listAvailableSlots) rather than act on an appointment that already
+ * exists. computeAvailableSlots itself never checks businesses.status
+ * (only service.is_active) -- deliberately not changed here, since the
+ * authenticated staff workspace also calls it and must not be gated by
+ * this public-only rule. Without this, a suspended business's real slot
+ * data could still be queried by anyone who already knew its businessId,
+ * even though /book/{slug} itself correctly refuses to render for that
+ * business (T-009.1).
+ */
+export async function publicComputeAvailableSlots(
+  supabase: Client,
+  params: { businessId: string; serviceId: string; resourceId?: string; dateFrom: Date; dateTo: Date },
+): Promise<AvailableSlot[]> {
+  const { data: business } = await supabase.from("businesses").select("status").eq("id", params.businessId).maybeSingle();
+  if (business?.status !== "active") return [];
+  return computeAvailableSlots(supabase, params);
+}
+
 export async function publicHoldAppointmentSlot(
   supabase: Client,
   params: {
@@ -80,6 +140,34 @@ export async function publicHoldAppointmentSlot(
   },
 ): Promise<PublicBookingResult<PublicHoldResult>> {
   const correlationId = params.correlationId ?? newCorrelationId();
+
+  // Cheap, specific pre-check for the common "this business id doesn't
+  // exist or isn't active" case -- kept separate from
+  // isSlotActuallyAvailable below so this returns the same accurate
+  // clinic_not_found the RPC itself would, rather than the generic
+  // slot_conflict a nonexistent business would otherwise fall into
+  // (computeAvailableSlots has no way to distinguish "this business
+  // doesn't exist" from "this business exists but has no open slots
+  // today" -- both just come back as zero candidate slots).
+  const { data: business } = await supabase.from("businesses").select("status").eq("id", params.businessId).maybeSingle();
+  if (business?.status !== "active") {
+    return { ok: false, reason: "clinic_not_found", correlationId };
+  }
+
+  // Beyond that, a service/resource that doesn't exist, isn't active, or
+  // doesn't genuinely belong to this business (including a cross-tenant
+  // mismatch) is caught here too, as slot_conflict rather than the RPC's
+  // own more specific invalid_request -- this pre-check is deliberately
+  // the BROADER "does this exact bookable combination have any genuine
+  // availability right now", which structurally subsumes "does it even
+  // exist together correctly" (a nonexistent/mismatched combination
+  // trivially has zero availability). Safety is unaffected either way;
+  // only the specific error code returned for that narrower edge case is
+  // less granular than calling the RPC directly would give.
+  if (!(await isSlotActuallyAvailable(supabase, params))) {
+    return { ok: false, reason: "slot_conflict", correlationId };
+  }
+
   // p_hold_minutes was removed from the RPC (T-009.1 security fix): the
   // public hold window is a fixed 5 minutes, no longer a caller-supplied
   // value -- see supabase/migrations/20260809090000_harden_public_booking_rpcs.sql.
@@ -144,6 +232,29 @@ export async function publicRequestAppointmentReschedule(
   params: { appointmentId: string; accessToken: string; newStartsAt: string; correlationId?: string },
 ): Promise<PublicBookingResult<PublicRescheduleResult>> {
   const correlationId = params.correlationId ?? newCorrelationId();
+
+  // Resolve the appointment's own service/resource via the token first --
+  // this doubles as the token check (a wrong or absent token means no
+  // matching row here, exactly as public_get_appointment_by_token itself
+  // would report), then requires the requested newStartsAt to be a real,
+  // currently-open slot for that exact service/resource before ever
+  // calling the reschedule RPC (T-009.1 / T-010, see isSlotActuallyAvailable).
+  const { data: appointment } = await supabase
+    .from("appointments")
+    .select("business_id, service_id, resource_id, access_token")
+    .eq("id", params.appointmentId)
+    .maybeSingle();
+  if (!appointment || appointment.access_token === null || appointment.access_token !== params.accessToken) {
+    return { ok: false, reason: "invalid_token", correlationId };
+  }
+  const isValid = await isSlotActuallyAvailable(supabase, {
+    businessId: appointment.business_id,
+    serviceId: appointment.service_id,
+    resourceId: appointment.resource_id,
+    startsAt: params.newStartsAt,
+  });
+  if (!isValid) return { ok: false, reason: "slot_conflict", correlationId };
+
   const { data, error } = await supabase.rpc("public_request_appointment_reschedule", {
     p_appointment_id: params.appointmentId,
     p_access_token: params.accessToken,

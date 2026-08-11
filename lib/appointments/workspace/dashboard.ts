@@ -13,7 +13,7 @@ type Client = SupabaseClient<Database>;
  * explicit rule: an appointment counts as completed/cancelled/no_show only
  * via that EXACT status, never inferred from the clock.
  */
-const REAL_BOOKING_STATUSES = ["confirmed", "completed", "cancelled", "no_show"];
+export const REAL_BOOKING_STATUSES = ["confirmed", "completed", "cancelled", "no_show"];
 
 export type DashboardKpis = {
   total: number;
@@ -62,12 +62,27 @@ export type TodayPanel = {
   newPatientAppointmentsToday: { id: string; startsAt: string; resourceName: string; contactName: string | null }[];
 };
 
+export type DashboardInsights = {
+  /** Real booking attempts (any status: held/expired/failed included) that reached a real outcome (confirmed/completed/cancelled/no_show) -- the booking funnel, distinct from completionRate (which only looks at real bookings' own outcomes). */
+  conversionRate: number;
+  upcomingCount: number;
+  averageAppointmentsPerPractitioner: number;
+  topPractitioner: { resourceId: string; resourceName: string; total: number } | null;
+  /** Day-of-week (0=Sunday..6=Saturday, UTC -- same documented simplification as utilisationPercent) with the most appointments in the period. */
+  busiestDayOfWeek: { dayOfWeek: number; count: number } | null;
+  busiestService: { serviceId: string; serviceName: string; count: number } | null;
+  /** Computed from real appointment history (has this contact ever booked before the period started), not the self-reported patient_type field -- see computePatientGrowth. */
+  patientGrowth: { newPatients: number; returningPatients: number };
+  averageBookingLeadTimeHours: number | null;
+};
+
 export type DashboardData = {
   kpis: DashboardKpis;
   doctorPerformance: DoctorPerformanceRow[];
   trend: TrendPoint[];
   patientSplit: PatientSplit;
   today: TodayPanel;
+  insights: DashboardInsights;
 };
 
 type RawAppointmentRow = {
@@ -78,6 +93,8 @@ type RawAppointmentRow = {
   patient_type: string | null;
   resource_id: string;
   service_id: string;
+  created_at: string;
+  contact_id: string | null;
 };
 
 function rate(numerator: number, denominator: number): number {
@@ -103,7 +120,7 @@ export async function computeDashboard(
 ): Promise<DashboardData> {
   let appointmentsQuery = supabase
     .from("appointments")
-    .select("id, starts_at, ends_at, status, patient_type, resource_id, service_id")
+    .select("id, starts_at, ends_at, status, patient_type, resource_id, service_id, created_at, contact_id")
     .eq("business_id", businessId)
     .gte("starts_at", period.from.toISOString())
     .lt("starts_at", period.to.toISOString())
@@ -170,8 +187,125 @@ export async function computeDashboard(
 
   const doctorPerformance = await computeDoctorPerformance(supabase, businessId, period, appointments, rescheduleEventsRaw ?? []);
   const today = await computeTodayPanel(supabase, businessId, now);
+  const insights = await computeInsights(supabase, businessId, period, filters, appointments, doctorPerformance, now);
 
-  return { kpis, doctorPerformance, trend, patientSplit, today };
+  return { kpis, doctorPerformance, trend, patientSplit, today, insights };
+}
+
+async function computeInsights(
+  supabase: Client,
+  businessId: string,
+  period: Period,
+  filters: { resourceId?: string; serviceId?: string },
+  appointments: RawAppointmentRow[],
+  doctorPerformance: DoctorPerformanceRow[],
+  now: Date,
+): Promise<DashboardInsights> {
+  // Conversion rate: every booking ATTEMPT scheduled in this period
+  // (any status -- held/expired/failed included), vs. how many of those
+  // reached a real outcome. Distinct from kpis.completionRate, which only
+  // looks at the real bookings' own eventual status.
+  let attemptsQuery = supabase
+    .from("appointments")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .gte("starts_at", period.from.toISOString())
+    .lt("starts_at", period.to.toISOString());
+  if (filters.resourceId) attemptsQuery = attemptsQuery.eq("resource_id", filters.resourceId);
+  if (filters.serviceId) attemptsQuery = attemptsQuery.eq("service_id", filters.serviceId);
+  const { count: totalAttempts } = await attemptsQuery;
+  const conversionRate = rate(appointments.length, totalAttempts ?? 0);
+
+  const upcomingCount = appointments.filter((a) => a.status === "confirmed" && new Date(a.starts_at) >= now).length;
+
+  const averageAppointmentsPerPractitioner = doctorPerformance.length > 0 ? appointments.length / doctorPerformance.length : 0;
+
+  const topPractitioner = doctorPerformance.reduce<DoctorPerformanceRow | null>(
+    (best, row) => (row.total > 0 && (!best || row.total > best.total) ? row : best),
+    null,
+  );
+
+  const dayOfWeekCounts = new Map<number, number>();
+  for (const a of appointments) {
+    const day = new Date(a.starts_at).getUTCDay();
+    dayOfWeekCounts.set(day, (dayOfWeekCounts.get(day) ?? 0) + 1);
+  }
+  let busiestDayOfWeek: DashboardInsights["busiestDayOfWeek"] = null;
+  for (const [dayOfWeek, count] of dayOfWeekCounts) {
+    if (!busiestDayOfWeek || count > busiestDayOfWeek.count) busiestDayOfWeek = { dayOfWeek, count };
+  }
+
+  const serviceCounts = new Map<string, number>();
+  for (const a of appointments) serviceCounts.set(a.service_id, (serviceCounts.get(a.service_id) ?? 0) + 1);
+  let busiestServiceId: string | null = null;
+  let busiestServiceCount = 0;
+  for (const [serviceId, count] of serviceCounts) {
+    if (count > busiestServiceCount) {
+      busiestServiceCount = count;
+      busiestServiceId = serviceId;
+    }
+  }
+  let busiestService: DashboardInsights["busiestService"] = null;
+  if (busiestServiceId) {
+    const { data: service } = await supabase.from("services").select("name").eq("id", busiestServiceId).maybeSingle();
+    busiestService = { serviceId: busiestServiceId, serviceName: service?.name ?? "Unknown service", count: busiestServiceCount };
+  }
+
+  const patientGrowth = await computePatientGrowth(supabase, businessId, period, appointments);
+
+  const leadTimes = appointments
+    .map((a) => (new Date(a.starts_at).getTime() - new Date(a.created_at).getTime()) / (60 * 60 * 1000))
+    .filter((hours) => hours >= 0);
+  const averageBookingLeadTimeHours =
+    leadTimes.length > 0 ? leadTimes.reduce((sum, h) => sum + h, 0) / leadTimes.length : null;
+
+  return {
+    conversionRate,
+    upcomingCount,
+    averageAppointmentsPerPractitioner,
+    topPractitioner: topPractitioner
+      ? { resourceId: topPractitioner.resourceId, resourceName: topPractitioner.resourceName, total: topPractitioner.total }
+      : null,
+    busiestDayOfWeek,
+    busiestService,
+    patientGrowth,
+    averageBookingLeadTimeHours,
+  };
+}
+
+/**
+ * "New" vs "returning" here means something real and computed, not the
+ * self-reported patient_type field a patient (or staff) picked at booking
+ * time: for every distinct contact who appears in this period, did they
+ * have ANY earlier real appointment (any REAL_BOOKING_STATUSES row) whose
+ * starts_at precedes this period's start? If not, they are genuinely new
+ * to the clinic as of this period; if so, they are returning.
+ */
+async function computePatientGrowth(
+  supabase: Client,
+  businessId: string,
+  period: Period,
+  appointments: RawAppointmentRow[],
+): Promise<{ newPatients: number; returningPatients: number }> {
+  const contactIds = [...new Set(appointments.map((a) => a.contact_id).filter((id): id is string => id !== null))];
+  if (contactIds.length === 0) return { newPatients: 0, returningPatients: 0 };
+
+  const { data: priorAppointments } = await supabase
+    .from("appointments")
+    .select("contact_id")
+    .eq("business_id", businessId)
+    .in("contact_id", contactIds)
+    .in("status", REAL_BOOKING_STATUSES)
+    .lt("starts_at", period.from.toISOString());
+  const hadPriorAppointment = new Set((priorAppointments ?? []).map((a) => a.contact_id));
+
+  let newPatients = 0;
+  let returningPatients = 0;
+  for (const contactId of contactIds) {
+    if (hadPriorAppointment.has(contactId)) returningPatients += 1;
+    else newPatients += 1;
+  }
+  return { newPatients, returningPatients };
 }
 
 async function computeDoctorPerformance(
