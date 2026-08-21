@@ -17,6 +17,8 @@ const SERVER_ONLY_NAMES = [
   "SUPABASE_DB_URL",
   "SUPABASE_ACCESS_TOKEN",
   "RESEND_API_KEY",
+  "CRON_SECRET",
+  "ANTHROPIC_API_KEY",
 ];
 
 function walk(dir, files = []) {
@@ -48,6 +50,8 @@ function main() {
   const secretValues = {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    CRON_SECRET: process.env.CRON_SECRET,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
   };
   const violations = [];
 

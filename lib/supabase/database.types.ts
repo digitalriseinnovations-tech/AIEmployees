@@ -14,6 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_conversation_messages: {
+        Row: {
+          business_id: string
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          role: string
+          tool_name: string | null
+        }
+        Insert: {
+          business_id: string
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          role: string
+          tool_name?: string | null
+        }
+        Update: {
+          business_id?: string
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+          tool_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversation_messages_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_conversation_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_conversations: {
+        Row: {
+          appointment_id: string | null
+          business_id: string
+          channel: string
+          created_at: string
+          current_intent: string | null
+          escalation_reason: string | null
+          gathered_fields: Json
+          id: string
+          last_offered_slots: Json
+          last_tool_call: string | null
+          last_tool_result_summary: string | null
+          status: string
+          turn_count: number
+          updated_at: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          business_id: string
+          channel?: string
+          created_at?: string
+          current_intent?: string | null
+          escalation_reason?: string | null
+          gathered_fields?: Json
+          id?: string
+          last_offered_slots?: Json
+          last_tool_call?: string | null
+          last_tool_result_summary?: string | null
+          status?: string
+          turn_count?: number
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          business_id?: string
+          channel?: string
+          created_at?: string
+          current_intent?: string | null
+          escalation_reason?: string | null
+          gathered_fields?: Json
+          id?: string
+          last_offered_slots?: Json
+          last_tool_call?: string | null
+          last_tool_result_summary?: string | null
+          status?: string
+          turn_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_events: {
         Row: {
           actor_id: string | null

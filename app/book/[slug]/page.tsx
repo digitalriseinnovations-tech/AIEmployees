@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchPublicClinicConfig } from "@/lib/appointments/public-booking-queries";
 import { BookingFlow } from "./booking-flow";
@@ -54,6 +55,14 @@ export default async function PublicBookingPage({ params }: { params: Promise<{ 
             </div>
           )}
         </header>
+
+        <Link
+          href={`/book/${slug}/assistant`}
+          className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3.5 text-sm transition-colors hover:border-zinc-900"
+        >
+          <span className="font-medium text-zinc-900">Ask Appointment AI</span>
+          <span className="text-zinc-500">Book by chatting &rarr;</span>
+        </Link>
 
         <BookingFlow clinic={clinic} />
       </div>

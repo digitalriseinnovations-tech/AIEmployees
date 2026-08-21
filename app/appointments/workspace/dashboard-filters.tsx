@@ -76,11 +76,17 @@ export function DashboardFilters({
           />
         </div>
       )}
-      <div className="ml-auto flex gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2 sm:ml-auto sm:flex-nowrap">
+        {/* max-w + truncate: a <select>'s rendered width otherwise follows its
+            longest <option> text (e.g. a real service name like "Physiotherapy
+            Consultation"), which can force this flex row wider than a mobile
+            viewport regardless of the container's own flex-wrap -- found live
+            during T-011 verification against more realistic clinic data than
+            prior sprints' shorter demo names. */}
         <select
           value={searchParams.get("resourceId") ?? ""}
           onChange={(e) => setParam("resourceId", e.target.value)}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700"
+          className="max-w-[45vw] truncate rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 sm:max-w-none"
         >
           <option value="">All practitioners</option>
           {resources.map((r) => (
@@ -92,7 +98,7 @@ export function DashboardFilters({
         <select
           value={searchParams.get("serviceId") ?? ""}
           onChange={(e) => setParam("serviceId", e.target.value)}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700"
+          className="max-w-[45vw] truncate rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-700 sm:max-w-none"
         >
           <option value="">All services</option>
           {services.map((s) => (

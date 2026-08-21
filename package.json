@@ -14,6 +14,7 @@
     "check:bundle-secrets": "node scripts/check-no-secrets-in-bundle.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.116.0",
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.7",
     "next": "16.2.10",

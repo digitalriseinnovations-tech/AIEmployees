@@ -133,6 +133,30 @@ export function getCronEnv(): CronEnv {
 }
 
 // ---------------------------------------------------------------------------
+// Anthropic (Appointment AI's model provider, T-011) — required only by the
+// AI conversation route. Unlike Resend, there is no safe "not configured"
+// degradation for this one: a conversation route with no model provider
+// cannot produce any reply at all, so getAnthropicEnv() throws (same
+// posture as getCronEnv()) rather than returning null. The structured
+// booking flow (lib/appointments/actions/public-booking.ts) has no
+// dependency on this at all and keeps working with zero AI configuration.
+// ---------------------------------------------------------------------------
+
+const anthropicEnvSchema = z.object({
+  ANTHROPIC_API_KEY: z.string().min(20, { message: "ANTHROPIC_API_KEY must be a real, high-entropy key" }),
+});
+
+export type AnthropicEnv = z.infer<typeof anthropicEnvSchema>;
+
+export function getAnthropicEnv(): AnthropicEnv {
+  const parsed = anthropicEnvSchema.safeParse({ ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY });
+  if (!parsed.success) {
+    throw new Error(`Missing or invalid ANTHROPIC_API_KEY (required to run Appointment AI's conversation route):\n${formatZodError(parsed.error)}`);
+  }
+  return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
 // Supabase admin — required only by code that instantiates the service-role
 // client (tests, fixtures, scripts). Never validated by application routes.
 // ---------------------------------------------------------------------------
