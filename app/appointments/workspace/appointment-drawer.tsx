@@ -23,22 +23,35 @@ const EVENT_LABELS: Record<string, string> = {
   hold_expired: "Hold expired",
 };
 
-function formatDateTime(iso: string) {
-  // Explicit locale, not `undefined` -- this is a "use client" component,
-  // so it's rendered once during SSR and again on the client during
-  // hydration; an ambient (server- vs browser-)default locale can format
-  // the same instant differently between those two passes, which React
-  // reports as a hydration mismatch and forces a full client re-render.
+function formatDateTime(iso: string, timeZone: string) {
+  // Explicit locale AND explicit timeZone -- this is a "use client"
+  // component, so it's rendered once during SSR and again on the client
+  // during hydration; an ambient (server- vs browser-)default locale or
+  // timezone can format the same instant differently between those two
+  // passes, which React reports as a hydration mismatch and forces a full
+  // client re-render. The explicit timeZone also fixes the same
+  // wrong-time-displayed bug as everywhere else in this app: without it,
+  // this fell back to the server process's own default timezone, not the
+  // business's.
   return new Date(iso).toLocaleString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone,
   });
 }
 
-export function AppointmentDrawer({ detail, closeHref }: { detail: AppointmentDetail; closeHref: string }) {
+export function AppointmentDrawer({
+  detail,
+  closeHref,
+  timeZone,
+}: {
+  detail: AppointmentDetail;
+  closeHref: string;
+  timeZone: string;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +80,7 @@ export function AppointmentDrawer({ detail, closeHref }: { detail: AppointmentDe
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Appointment</p>
             <h2 className="mt-1 text-lg font-semibold text-zinc-900">{detail.serviceName}</h2>
-            <p className="mt-1 text-sm text-zinc-500">{formatDateTime(detail.startsAt)}</p>
+            <p className="mt-1 text-sm text-zinc-500">{formatDateTime(detail.startsAt, timeZone)}</p>
           </div>
           <Link href={closeHref} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600">
             Close
@@ -129,7 +142,7 @@ export function AppointmentDrawer({ detail, closeHref }: { detail: AppointmentDe
               {detail.events.map((e) => (
                 <li key={e.id} className="text-xs">
                   <p className="font-medium text-zinc-700">{EVENT_LABELS[e.eventType] ?? e.eventType}</p>
-                  <p className="text-zinc-400">{formatDateTime(e.createdAt)}</p>
+                  <p className="text-zinc-400">{formatDateTime(e.createdAt, timeZone)}</p>
                 </li>
               ))}
             </ol>

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { fetchAppointmentsInRange, fetchAppointmentDetail } from "@/lib/appointments/workspace/queries";
+import { fetchBusinessTimeZone } from "@/lib/appointments/workspace/business-time-zone";
 import { AppointmentChip } from "../appointment-chip";
 import { AppointmentDrawer } from "../appointment-drawer";
 import { ListFilters } from "./list-filters";
@@ -39,7 +40,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
   const from = parseDateParam(params.from, defaultFrom(), false);
   const to = parseDateParam(params.to, defaultTo(), true);
 
-  const [{ data: resources }, { data: services }, appointments] = await Promise.all([
+  const [{ data: resources }, { data: services }, appointments, timeZone] = await Promise.all([
     supabase.from("resources").select("id, name").eq("business_id", business.businessId).eq("is_active", true).order("name"),
     supabase.from("services").select("id, name").eq("business_id", business.businessId).eq("is_active", true).order("name"),
     fetchAppointmentsInRange(supabase, business.businessId, {
@@ -50,6 +51,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
       statuses: params.status ? [params.status] : undefined,
       search: params.search,
     }),
+    fetchBusinessTimeZone(supabase, business.businessId),
   ]);
 
   const detail = params.appointment ? await fetchAppointmentDetail(supabase, business.businessId, params.appointment) : null;
@@ -87,11 +89,11 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
           </div>
         )}
         {appointments.map((a) => (
-          <AppointmentChip key={a.id} appointment={a} href={hrefForAppointment(a.id)} />
+          <AppointmentChip key={a.id} appointment={a} href={hrefForAppointment(a.id)} timeZone={timeZone} />
         ))}
       </div>
 
-      {detail && <AppointmentDrawer detail={detail} closeHref={closeHref} />}
+      {detail && <AppointmentDrawer detail={detail} closeHref={closeHref} timeZone={timeZone} />}
     </div>
   );
 }

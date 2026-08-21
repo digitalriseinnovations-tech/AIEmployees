@@ -12,11 +12,25 @@ const STATUS_DOT: Record<string, string> = {
   cancellation_requested: "bg-amber-400",
 };
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+// Explicit timeZone -- without it, toLocaleTimeString falls back to the
+// server process's own default timezone (undefined behavior depending on
+// deployment), not the business's. Same bug pattern as the public booking
+// pages, fixed here for every staff-facing appointment chip.
+function formatTime(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone });
 }
 
-export function AppointmentChip({ appointment, href, dense = false }: { appointment: EnrichedAppointment; href: string; dense?: boolean }) {
+export function AppointmentChip({
+  appointment,
+  href,
+  timeZone,
+  dense = false,
+}: {
+  appointment: EnrichedAppointment;
+  href: string;
+  timeZone: string;
+  dense?: boolean;
+}) {
   const dot = STATUS_DOT[appointment.status] ?? "bg-zinc-300";
 
   if (dense) {
@@ -26,7 +40,7 @@ export function AppointmentChip({ appointment, href, dense = false }: { appointm
         className="flex items-center gap-1.5 truncate rounded-md bg-white px-1.5 py-1 text-xs shadow-sm ring-1 ring-inset ring-zinc-200 hover:ring-zinc-400"
       >
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
-        <span className="truncate text-zinc-700">{formatTime(appointment.startsAt)}</span>
+        <span className="truncate text-zinc-700">{formatTime(appointment.startsAt, timeZone)}</span>
         <span className="truncate text-zinc-500">{appointment.contactName ?? appointment.serviceName}</span>
       </Link>
     );
@@ -41,7 +55,7 @@ export function AppointmentChip({ appointment, href, dense = false }: { appointm
         <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
         <div>
           <p className="font-medium text-zinc-900">
-            {formatTime(appointment.startsAt)} · {appointment.contactName ?? "Unknown patient"}
+            {formatTime(appointment.startsAt, timeZone)} · {appointment.contactName ?? "Unknown patient"}
           </p>
           <p className="text-xs text-zinc-500">
             {appointment.serviceName} with {appointment.resourceName}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { fetchAppointmentsInRange, fetchAppointmentDetail } from "@/lib/appointments/workspace/queries";
+import { fetchBusinessTimeZone } from "@/lib/appointments/workspace/business-time-zone";
 import {
   parseAnchorDate,
   toDateParam,
@@ -61,7 +62,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const anchor = parseAnchorDate(params.date);
   const { from, to } = resolveCalendarRange(view, anchor);
 
-  const [{ data: resources }, { data: services }, appointments] = await Promise.all([
+  const [{ data: resources }, { data: services }, appointments, timeZone] = await Promise.all([
     supabase.from("resources").select("id, name").eq("business_id", business.businessId).eq("is_active", true).order("name"),
     supabase.from("services").select("id, name").eq("business_id", business.businessId).eq("is_active", true).order("name"),
     fetchAppointmentsInRange(supabase, business.businessId, {
@@ -70,6 +71,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       resourceId: params.resourceId,
       serviceId: params.serviceId,
     }),
+    fetchBusinessTimeZone(supabase, business.businessId),
   ]);
 
   const detail = params.appointment ? await fetchAppointmentDetail(supabase, business.businessId, params.appointment) : null;
@@ -116,7 +118,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-col gap-2">
           {appointments.length === 0 && <EmptyState />}
           {appointments.map((a) => (
-            <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} />
+            <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} timeZone={timeZone} />
           ))}
         </div>
       )}
@@ -132,7 +134,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {dayAppointments.map((a) => (
-                    <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} dense />
+                    <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} timeZone={timeZone} dense />
                   ))}
                 </div>
               </div>
@@ -162,7 +164,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   {day.getUTCDate()}
                 </Link>
                 {visible.map((a) => (
-                  <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} dense />
+                  <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} timeZone={timeZone} dense />
                 ))}
                 {overflow > 0 && (
                   <Link
@@ -191,7 +193,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 </p>
                 <div className="flex flex-col gap-2">
                   {dayAppointments.map((a) => (
-                    <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} />
+                    <AppointmentChip key={a.id} appointment={a} href={buildHref(params, { appointment: a.id })} timeZone={timeZone} />
                   ))}
                 </div>
               </div>
@@ -199,7 +201,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      {detail && <AppointmentDrawer detail={detail} closeHref={closeHref} />}
+      {detail && <AppointmentDrawer detail={detail} closeHref={closeHref} timeZone={timeZone} />}
     </div>
   );
 }

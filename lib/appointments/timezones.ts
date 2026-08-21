@@ -24,3 +24,26 @@ export function isValidIanaTimeZone(candidate: string): boolean {
     return false;
   }
 }
+
+export type TimeZoneDisplayPreference = "business" | "visitor";
+
+/**
+ * Pure resolution for the "Business time / My local time" toggle shown on
+ * the public booking and manage-booking pages. Falls back to the business
+ * timezone whenever the visitor's timezone hasn't been detected yet (first
+ * render, before the client-side effect runs) or is identical to the
+ * business timezone (nothing meaningful to switch between).
+ */
+export function resolveDisplayTimeZone(
+  preference: TimeZoneDisplayPreference,
+  businessTimeZone: string,
+  visitorTimeZone: string | null,
+): string {
+  if (preference === "visitor" && visitorTimeZone) return visitorTimeZone;
+  return businessTimeZone;
+}
+
+/** Whether showing the toggle is worthwhile at all -- nothing to switch between otherwise. */
+export function shouldOfferTimeZoneToggle(businessTimeZone: string, visitorTimeZone: string | null): boolean {
+  return Boolean(visitorTimeZone) && visitorTimeZone !== businessTimeZone;
+}

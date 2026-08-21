@@ -8,6 +8,9 @@ import {
   holdPublicAppointmentAction,
   confirmPublicAppointmentAction,
 } from "@/lib/appointments/actions/public-booking";
+import { resolveDisplayTimeZone, type TimeZoneDisplayPreference } from "@/lib/appointments/timezones";
+import { useVisitorTimeZone } from "./use-visitor-time-zone";
+import { TimeZoneCaption, TimeZoneToggle } from "./time-zone-toggle";
 
 type Slot = { resourceId: string; startsAt: string; endsAt: string };
 type Step = "service" | "practitioner" | "patient-type" | "datetime" | "contact" | "confirmed";
@@ -17,12 +20,19 @@ function todayDateInputValue() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+// Explicit clinic timeZone -- without it, toLocaleTimeString/toLocaleDateString
+// fall back to the BROWSER's own system timezone, which silently produces a
+// wrong-looking time for any patient whose device timezone differs from the
+// clinic's (e.g. an 8am-6pm business-hours slot rendering as "1:30 AM").
+// Found live during T-011 verification -- the same bug pattern existed here
+// before this sprint; fixed here alongside the new assistant chat UI that
+// inherited it, since it's the same one-line display fix in both places.
+function formatTime(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
 }
 
-function formatFullDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+function formatFullDate(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone });
 }
 
 const CARD = "rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition-all hover:border-zinc-900 hover:shadow-md";
@@ -33,6 +43,10 @@ const SECONDARY_BUTTON = "text-sm font-medium text-zinc-500 hover:text-zinc-800"
 const INPUT = "w-full rounded-xl border border-zinc-200 px-4 py-3 text-[15px] focus:border-zinc-900 focus:outline-none";
 
 export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
+  const visitorTimeZone = useVisitorTimeZone();
+  const [tzPreference, setTzPreference] = useState<TimeZoneDisplayPreference>("business");
+  const timeZone = resolveDisplayTimeZone(tzPreference, clinic.timezone, visitorTimeZone);
+
   const [step, setStep] = useState<Step>("service");
   const [serviceId, setServiceId] = useState<string>("");
   const [resourceChoice, setResourceChoice] = useState<string>(ANY_AVAILABLE);
@@ -266,6 +280,15 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
             &larr; Back
           </button>
           <h2 className="text-lg font-semibold text-zinc-900">Pick a time</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TimeZoneCaption effectiveTimeZone={timeZone} businessTimeZone={clinic.timezone} />
+            <TimeZoneToggle
+              businessTimeZone={clinic.timezone}
+              visitorTimeZone={visitorTimeZone}
+              preference={tzPreference}
+              onChange={setTzPreference}
+            />
+          </div>
           <input
             type="date"
             value={date}
@@ -291,7 +314,7 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
                 onClick={() => pickSlot(slot)}
                 className="rounded-xl border border-zinc-200 px-2 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-900 disabled:opacity-40"
               >
-                {formatTime(slot.startsAt)}
+                {formatTime(slot.startsAt, timeZone)}
               </button>
             ))}
           </div>
@@ -303,7 +326,7 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
           <div className="rounded-2xl bg-zinc-50 p-4 text-sm">
             <p className="font-medium text-zinc-900">{service?.name}</p>
             <p className="mt-0.5 text-zinc-500">
-              {formatFullDate(hold.startsAt)} at {formatTime(hold.startsAt)}
+              {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
             </p>
             <p className="text-zinc-500">with {heldResourceName}</p>
           </div>
@@ -370,7 +393,7 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
             <p className="mt-1 text-sm text-zinc-600">with {heldResourceName}</p>
             <p className="mt-1 text-sm text-zinc-600">{clinic.businessName}</p>
             <p className="mt-3 text-sm text-zinc-900">
-              {formatFullDate(hold.startsAt)} at {formatTime(hold.startsAt)}
+              {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
             </p>
             <p className="mt-3 text-xs text-zinc-400">Reference: {confirmed.appointmentId.slice(0, 8).toUpperCase()}</p>
           </div>

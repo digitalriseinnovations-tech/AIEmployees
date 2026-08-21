@@ -941,6 +941,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_business_settings: {
+        Args: {
+          p_business_id: string
+          p_name: string
+          p_timezone: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
