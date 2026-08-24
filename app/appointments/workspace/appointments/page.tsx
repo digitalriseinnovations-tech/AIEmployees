@@ -5,6 +5,7 @@ import { fetchBusinessTimeZone } from "@/lib/appointments/workspace/business-tim
 import { AppointmentChip } from "../appointment-chip";
 import { AppointmentDrawer } from "../appointment-drawer";
 import { ListFilters } from "./list-filters";
+import { PageHeader } from "../../_components/ui";
 
 type SearchParams = {
   resourceId?: string;
@@ -73,12 +74,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-zinc-900">Appointments</h1>
-        <p className="text-sm text-zinc-500">
-          {appointments.length} result{appointments.length === 1 ? "" : "s"}
-        </p>
-      </div>
+      <PageHeader title="Appointments" description={`${appointments.length} result${appointments.length === 1 ? "" : "s"}`} />
 
       <ListFilters resources={resources ?? []} services={services ?? []} />
 

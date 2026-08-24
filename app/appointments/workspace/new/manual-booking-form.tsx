@@ -195,7 +195,7 @@ export function ManualBookingForm({
               onClick={() => setSelectedSlot(slot)}
               className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${
                 selectedSlot?.startsAt === slot.startsAt
-                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  ? "border-indigo-600 bg-indigo-600 text-white"
                   : "border-zinc-200 text-zinc-700 hover:border-zinc-400"
               }`}
             >
@@ -280,7 +280,7 @@ export function ManualBookingForm({
       <button
         type="submit"
         disabled={isPending || !selectedSlot || (patientType === "existing_patient" && !existingContactId)}
-        className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {isPending ? "Booking…" : `Confirm appointment${service ? ` — ${service.name}` : ""}`}
       </button>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
+import { PageHeader, EmptyState } from "../../_components/ui";
 
 export default async function ContactsPage() {
   const business = await resolveActiveBusinessOrRedirect();
@@ -16,18 +17,12 @@ export default async function ContactsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-lg font-semibold text-zinc-900">Contacts</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          {rows.length} {rows.length === 1 ? "person" : "people"} who have enquired or booked with {business.businessName}.
-        </p>
-      </div>
+      <PageHeader
+        title="Patients"
+        description={`${rows.length} ${rows.length === 1 ? "person" : "people"} who have enquired or booked with ${business.businessName}.`}
+      />
 
-      {rows.length === 0 && (
-        <div className="rounded-xl border border-dashed border-zinc-200 py-10 text-center text-sm text-zinc-400">
-          No contacts yet. They&apos;ll show up here as soon as someone books or enquires.
-        </div>
-      )}
+      {rows.length === 0 && <EmptyState title="No patients yet" description="They'll show up here as soon as someone books or enquires." />}
 
       <div className="flex flex-col gap-2">
         {rows.map((contact) => (

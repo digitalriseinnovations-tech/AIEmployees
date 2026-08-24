@@ -4,9 +4,9 @@ const STATUS_STYLES: Record<string, { label: string; className: string }> = {
   confirmed: { label: "Confirmed", className: "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200" },
   reschedule_requested: { label: "Rescheduling", className: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200" },
   cancellation_requested: { label: "Cancelling", className: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200" },
-  cancelled: { label: "Cancelled", className: "bg-zinc-100 text-zinc-500" },
+  cancelled: { label: "Cancelled", className: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200" },
   completed: { label: "Completed", className: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200" },
-  no_show: { label: "No-show", className: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200" },
+  no_show: { label: "No-show", className: "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200" },
   expired: { label: "Expired", className: "bg-zinc-100 text-zinc-400" },
   failed: { label: "Failed", className: "bg-red-50 text-red-600" },
 };
@@ -40,7 +40,7 @@ export function PatientTypeBadge({ patientType }: { patientType: string | null }
 export function RescheduledBadge({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
+    <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200">
       Rescheduled
     </span>
   );

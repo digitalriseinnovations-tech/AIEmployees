@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
 import { setServiceActiveAction } from "@/lib/appointments/actions/services";
+import { PageHeader, Card, Badge, EmptyState, LinkButton } from "../_components/ui";
 
 export default async function ServicesConfigPage() {
   const business = await resolveActiveBusinessOrRedirect();
@@ -14,58 +15,52 @@ export default async function ServicesConfigPage() {
     .order("created_at");
 
   const canEdit = canEditConfiguration(business.role);
+  const rows = services ?? [];
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 p-8">
-      <Link href="/appointments" className="text-sm underline">
-        &larr; Back to configuration
-      </Link>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Services</h1>
-        {canEdit && (
-          <Link href="/appointments/services/new" className="rounded bg-black px-3 py-1.5 text-sm text-white">
-            Add service
-          </Link>
-        )}
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Services"
+        description="What patients can book at your clinic."
+        actions={canEdit && <LinkButton href="/appointments/services/new">Add service</LinkButton>}
+      />
 
-      {(!services || services.length === 0) && (
-        <p className="text-sm text-zinc-500">No services yet.</p>
-      )}
-
-      <ul className="flex flex-col gap-3">
-        {services?.map((service) => (
-          <li key={service.id} className="flex items-center justify-between rounded border p-4 text-sm">
-            <div>
-              <p className="font-medium">
-                {service.name}{" "}
-                {!service.is_active && <span className="text-xs text-zinc-500">(inactive)</span>}
-              </p>
-              <p className="text-zinc-500">
-                {service.duration_minutes} min &middot; buffer {service.buffer_before_minutes}/
-                {service.buffer_after_minutes} min
-              </p>
-            </div>
-            {canEdit && (
-              <div className="flex items-center gap-3">
-                <Link href={`/appointments/services/${service.id}/edit`} className="underline">
-                  Edit
-                </Link>
-                <form
-                  action={async () => {
-                    "use server";
-                    await setServiceActiveAction(service.id, !service.is_active);
-                  }}
-                >
-                  <button type="submit" className="underline">
-                    {service.is_active ? "Deactivate" : "Reactivate"}
-                  </button>
-                </form>
+      {rows.length === 0 ? (
+        <EmptyState title="No services yet" description="Add your first bookable service to start accepting appointments." />
+      ) : (
+        <Card className="divide-y divide-zinc-100 p-0">
+          {rows.map((service) => (
+            <div key={service.id} className="flex items-center justify-between gap-4 px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="truncate font-medium text-zinc-900">{service.name}</p>
+                  {!service.is_active && <Badge>Inactive</Badge>}
+                </div>
+                <p className="mt-0.5 text-sm text-zinc-500">
+                  {service.duration_minutes} min &middot; buffer {service.buffer_before_minutes}/{service.buffer_after_minutes} min
+                </p>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </main>
+              {canEdit && (
+                <div className="flex shrink-0 items-center gap-4 text-sm">
+                  <Link href={`/appointments/services/${service.id}/edit`} className="font-medium text-zinc-600 hover:text-zinc-900">
+                    Edit
+                  </Link>
+                  <form
+                    action={async () => {
+                      "use server";
+                      await setServiceActiveAction(service.id, !service.is_active);
+                    }}
+                  >
+                    <button type="submit" className="font-medium text-zinc-500 hover:text-zinc-900">
+                      {service.is_active ? "Deactivate" : "Reactivate"}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
   );
 }

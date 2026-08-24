@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
 import { listIanaTimeZones } from "@/lib/appointments/timezones";
 import { BusinessSettingsForm } from "./settings-form";
+import { PageHeader, Card } from "../../_components/ui";
 
 export default async function WorkspaceSettingsPage() {
   const business = await resolveActiveBusinessOrRedirect();
@@ -16,21 +17,18 @@ export default async function WorkspaceSettingsPage() {
 
   return (
     <div className="flex max-w-lg flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-zinc-900">Settings</h1>
-        <p className="mt-1 text-sm text-zinc-500">Basic details for {business.businessName}.</p>
-      </div>
+      <PageHeader title="Settings" description={`Basic details for ${business.businessName}.`} />
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5">
+      <Card>
         <BusinessSettingsForm
           businessName={businessRow?.name ?? business.businessName}
           timezone={businessRow?.timezone ?? "UTC"}
           timeZones={listIanaTimeZones()}
           canEdit={canEditConfiguration(business.role)}
         />
-      </section>
+      </Card>
 
-      <section className="rounded-xl border border-zinc-200 bg-zinc-50 p-5 text-sm">
+      <Card className="bg-zinc-50 text-sm">
         <p className="font-medium text-zinc-900">Looking for something else?</p>
         <ul className="mt-2 flex flex-col gap-1.5">
           <li>
@@ -44,7 +42,7 @@ export default async function WorkspaceSettingsPage() {
             </Link>
           </li>
         </ul>
-      </section>
+      </Card>
     </div>
   );
 }

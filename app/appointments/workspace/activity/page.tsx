@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { fetchBusinessTimeZone } from "@/lib/appointments/workspace/business-time-zone";
+import { PageHeader, SectionHeader } from "../../_components/ui";
 
 const EVENT_LABELS: Record<string, string> = {
   hold_created: "Hold created",
@@ -60,12 +61,12 @@ export default async function ActivityPage() {
   ]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Reminders & activity" description="Booking confirmations, reminders, and the full appointment activity log." />
+      <div className="grid gap-6 lg:grid-cols-2">
       <section className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-zinc-900">Recent activity</h1>
-          <p className="mt-1 text-sm text-zinc-500">Every booking, reschedule and cancellation, most recent first.</p>
-        </div>
+        <SectionHeader title="Recent activity" />
+        <p className="-mt-2 text-sm text-zinc-500">Every booking, reschedule and cancellation, most recent first.</p>
         <div className="flex flex-col divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           {(events ?? []).length === 0 && <p className="px-4 py-6 text-center text-sm text-zinc-400">No activity yet.</p>}
           {(events ?? []).map((e) => (
@@ -78,10 +79,8 @@ export default async function ActivityPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-zinc-900">Reminders &amp; notifications</h1>
-          <p className="mt-1 text-sm text-zinc-500">Confirmation, reschedule, cancellation and reminder emails.</p>
-        </div>
+        <SectionHeader title="Reminders & notifications" />
+        <p className="-mt-2 text-sm text-zinc-500">Confirmation, reschedule, cancellation and reminder emails.</p>
         <div className="flex flex-col divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           {(notifications ?? []).length === 0 && <p className="px-4 py-6 text-center text-sm text-zinc-400">No notifications yet.</p>}
           {(notifications ?? []).map((n) => (
@@ -97,6 +96,7 @@ export default async function ActivityPage() {
           ))}
         </div>
       </section>
+      </div>
     </div>
   );
 }

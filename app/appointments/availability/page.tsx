@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
 import { removeAvailabilityRuleAction } from "@/lib/appointments/actions/availability";
 import { DAY_LABELS } from "@/lib/appointments/day-labels";
 import { AvailabilityForm } from "./availability-form";
+import { PageHeader, Card, EmptyState } from "../_components/ui";
 
 export default async function AvailabilityConfigPage({
   searchParams,
@@ -34,24 +34,23 @@ export default async function AvailabilityConfigPage({
     : { data: [] };
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 p-8">
-      <Link href="/appointments" className="text-sm underline">
-        &larr; Back to configuration
-      </Link>
-      <h1 className="text-xl font-semibold">Weekly availability</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Weekly availability" description="When each practitioner can be booked." />
 
       {(!resources || resources.length === 0) && (
-        <p className="text-sm text-zinc-500">Add a resource first before configuring availability.</p>
+        <EmptyState title="No practitioners yet" description="Add a practitioner first before configuring their availability." />
       )}
 
       {resources && resources.length > 0 && (
-        <form method="GET" className="flex items-center gap-2 text-sm">
-          <label htmlFor="resourceId">Resource</label>
+        <form method="GET" className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="resourceId" className="font-medium text-zinc-600">
+            Practitioner
+          </label>
           <select
             id="resourceId"
             name="resourceId"
             defaultValue={selectedResourceId ?? undefined}
-            className="rounded border px-2 py-1.5"
+            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-zinc-700"
           >
             {resources.map((resource) => (
               <option key={resource.id} value={resource.id}>
@@ -60,7 +59,7 @@ export default async function AvailabilityConfigPage({
               </option>
             ))}
           </select>
-          <button type="submit" className="rounded border px-3 py-1.5">
+          <button type="submit" className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-zinc-700 hover:bg-zinc-50">
             Switch
           </button>
         </form>
@@ -68,20 +67,22 @@ export default async function AvailabilityConfigPage({
 
       {selectedResourceId && (
         <>
-          {canEdit && <AvailabilityForm resourceId={selectedResourceId} />}
+          {canEdit && <Card>
+            <AvailabilityForm resourceId={selectedResourceId} />
+          </Card>}
 
-          <ul className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {DAY_LABELS.map((label, dayOfWeek) => {
               const dayRules = (rules ?? []).filter((r) => r.day_of_week === dayOfWeek);
               return (
-                <li key={label} className="rounded border p-3 text-sm">
-                  <p className="font-medium">{label}</p>
+                <div key={label} className="rounded-xl border border-zinc-200 bg-white p-4 text-sm">
+                  <p className="font-medium text-zinc-900">{label}</p>
                   {dayRules.length === 0 ? (
-                    <p className="text-zinc-500">Closed</p>
+                    <p className="mt-1 text-zinc-400">Closed</p>
                   ) : (
-                    <ul className="mt-1 flex flex-col gap-1">
+                    <ul className="mt-1.5 flex flex-col gap-1">
                       {dayRules.map((rule) => (
-                        <li key={rule.id} className="flex items-center justify-between">
+                        <li key={rule.id} className="flex items-center justify-between text-zinc-700">
                           <span>
                             {rule.start_time.slice(0, 5)} – {rule.end_time.slice(0, 5)}
                           </span>
@@ -92,7 +93,7 @@ export default async function AvailabilityConfigPage({
                                 await removeAvailabilityRuleAction(rule.id);
                               }}
                             >
-                              <button type="submit" className="underline">
+                              <button type="submit" className="text-xs font-medium text-zinc-400 hover:text-zinc-700">
                                 Remove
                               </button>
                             </form>
@@ -101,12 +102,12 @@ export default async function AvailabilityConfigPage({
                       ))}
                     </ul>
                   )}
-                </li>
+                </div>
               );
             })}
-          </ul>
+          </div>
         </>
       )}
-    </main>
+    </div>
   );
 }

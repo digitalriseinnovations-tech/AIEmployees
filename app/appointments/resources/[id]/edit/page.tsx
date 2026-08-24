@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
 import { listLinkableMembersInternal } from "@/lib/appointments/actions/resources-internal";
 import { ResourceForm } from "../../resource-form";
 import { CapabilityCheckbox } from "./capability-checkbox";
+import { FormPageHeader, Card } from "../../../_components/ui";
 
 export default async function EditResourcePage({ params }: { params: Promise<{ id: string }> }) {
   const business = await resolveActiveBusinessOrRedirect();
@@ -38,17 +38,16 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
   const connectedServiceIds = new Set((mappings ?? []).map((m) => m.service_id));
 
   return (
-    <main className="mx-auto flex max-w-lg flex-col gap-6 p-8">
-      <Link href="/appointments/resources" className="text-sm underline">
-        &larr; Back to resources
-      </Link>
-      <h1 className="text-xl font-semibold">Edit resource</h1>
-      <ResourceForm existingResource={resource} linkableMembers={linkableMembers} />
+    <div className="mx-auto flex max-w-lg flex-col gap-6">
+      <FormPageHeader title="Edit practitioner" backHref="/appointments/resources" backLabel="Back to practitioners" />
+      <Card>
+        <ResourceForm existingResource={resource} linkableMembers={linkableMembers} />
+      </Card>
 
-      <section className="rounded border p-4">
-        <h2 className="text-sm font-semibold">Connected services</h2>
+      <Card>
+        <h2 className="text-sm font-semibold text-zinc-900">Connected services</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          A resource must be connected to at least one active service before it counts as bookable.
+          A practitioner must be connected to at least one active service before they count as bookable.
         </p>
         <div className="mt-3 flex flex-col gap-2">
           {(!services || services.length === 0) && (
@@ -64,7 +63,7 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
             />
           ))}
         </div>
-      </section>
-    </main>
+      </Card>
+    </div>
   );
 }

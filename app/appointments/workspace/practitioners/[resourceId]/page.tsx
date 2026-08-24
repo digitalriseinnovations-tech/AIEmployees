@@ -28,7 +28,7 @@ function MiniBars({ points }: { points: { label: string; count: number }[] }) {
       {points.map((p) => (
         <div key={p.label} className="flex flex-1 flex-col items-center gap-1">
           <div
-            className="w-full rounded-t bg-zinc-900"
+            className="w-full rounded-t bg-indigo-600"
             style={{ height: `${Math.max((p.count / max) * 48, p.count > 0 ? 4 : 1)}px` }}
             title={`${p.label}: ${p.count}`}
           />

@@ -7,6 +7,7 @@ import { fetchLinkedResource, fetchPractitionerSchedule, type PractitionerAppoin
 import { StatusBadge, PatientTypeBadge, RescheduledBadge, LateIndicator } from "../status-badge";
 import { Countdown } from "./countdown";
 import { QuickActions } from "./quick-actions";
+import { PageHeader } from "../../_components/ui";
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -65,16 +66,10 @@ export default async function MySchedulePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-lg font-semibold text-zinc-900">My schedule</h1>
-        <p className="text-sm text-zinc-500">
-          {resource.name}
-          {resource.title ? ` · ${resource.title}` : ""}
-        </p>
-      </header>
+      <PageHeader title="My schedule" description={`${resource.name}${resource.title ? ` · ${resource.title}` : ""}`} />
 
       {schedule.nextAppointment && (
-        <section className="rounded-xl border border-zinc-900 bg-zinc-900 p-5 text-white">
+        <section className="rounded-xl border border-indigo-950 bg-indigo-950 p-5 text-white">
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Next patient</p>
           <p className="mt-1 text-lg font-semibold">{schedule.nextAppointment.contactName ?? "Unknown patient"}</p>
           <p className="text-sm text-zinc-300">

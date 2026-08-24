@@ -26,6 +26,16 @@ export type AiConversationTranscript = AiConversationSummary & {
  * the Workspace), not a push (no email/SMS/in-app alert channel exists
  * yet for this), stated honestly rather than implied.
  */
+/** A lightweight count, for the workspace shell's nav badge -- same data fetchAiConversations already reads, just not the full row/message join. */
+export async function countEscalatedAiConversations(supabase: Client, businessId: string): Promise<number> {
+  const { count } = await supabase
+    .from("ai_conversations")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .eq("status", "escalated");
+  return count ?? 0;
+}
+
 export async function fetchAiConversations(supabase: Client, businessId: string, filters: { status?: string } = {}): Promise<AiConversationSummary[]> {
   let query = supabase
     .from("ai_conversations")

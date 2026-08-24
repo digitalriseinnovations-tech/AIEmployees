@@ -2,12 +2,14 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { fetchAiConversations } from "@/lib/appointments/workspace/ai-conversations-queries";
+import { Card, Badge, EmptyState } from "../../_components/ui";
+import { SparkleIcon } from "../../_components/icons";
 
-const STATUS_STYLES: Record<string, string> = {
-  active: "bg-zinc-100 text-zinc-600",
-  escalated: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
-  completed: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200",
-  abandoned: "bg-zinc-50 text-zinc-400",
+const STATUS_TONE: Record<string, "zinc" | "amber" | "emerald"> = {
+  active: "zinc",
+  escalated: "amber",
+  completed: "emerald",
+  abandoned: "zinc",
 };
 
 function formatDateTime(iso: string) {
@@ -18,20 +20,55 @@ export default async function AiConversationsPage({ searchParams }: { searchPara
   const business = await resolveActiveBusinessOrRedirect();
   const { status } = await searchParams;
   const supabase = await createClient();
-  const conversations = await fetchAiConversations(supabase, business.businessId, { status });
-  const escalatedCount = conversations.filter((c) => c.status === "escalated").length;
+  const [conversations, allConversations] = await Promise.all([
+    fetchAiConversations(supabase, business.businessId, { status }),
+    // Unfiltered, for the summary strip -- same read, no new capability, just not status-scoped.
+    status ? fetchAiConversations(supabase, business.businessId, {}) : Promise.resolve(null),
+  ]);
+  const summarySource = allConversations ?? conversations;
+  const escalatedCount = summarySource.filter((c) => c.status === "escalated").length;
+  const completedCount = summarySource.filter((c) => c.status === "completed").length;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white">
+          <SparkleIcon className="h-5 w-5" />
+        </span>
         <div>
           <h1 className="text-lg font-semibold text-zinc-900">AI Conversations</h1>
           <p className="mt-0.5 text-sm text-zinc-500">
-            Every conversation Appointment AI has had with a patient.
-            {escalatedCount > 0 && <span className="ml-1 font-medium text-amber-700">{escalatedCount} need your attention.</span>}
+            Every conversation your AI receptionist has had with a patient — reviewable, never autonomous beyond what it&apos;s approved for.
           </p>
         </div>
       </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <Card className="p-4">
+          <p className="text-2xl font-semibold text-zinc-900">{summarySource.length}</p>
+          <p className="mt-0.5 text-sm text-zinc-500">Total conversations</p>
+        </Card>
+        <Card className="p-4">
+          <p className={`text-2xl font-semibold ${escalatedCount > 0 ? "text-amber-700" : "text-zinc-900"}`}>{escalatedCount}</p>
+          <p className="mt-0.5 text-sm text-zinc-500">Need your attention</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-2xl font-semibold text-zinc-900">{completedCount}</p>
+          <p className="mt-0.5 text-sm text-zinc-500">Completed</p>
+        </Card>
+      </div>
+
+      {escalatedCount > 0 && !status && (
+        <Link
+          href="/appointments/workspace/ai-conversations?status=escalated"
+          className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 text-sm ring-1 ring-inset ring-amber-200 hover:bg-amber-100"
+        >
+          <span className="font-medium text-amber-900">
+            {escalatedCount} conversation{escalatedCount === 1 ? "" : "s"} escalated to your team
+          </span>
+          <span className="font-medium text-amber-700">Review now &rarr;</span>
+        </Link>
+      )}
 
       <div className="flex gap-2 text-sm">
         {[
@@ -43,7 +80,9 @@ export default async function AiConversationsPage({ searchParams }: { searchPara
           <Link
             key={tab.label}
             href={tab.value ? `/appointments/workspace/ai-conversations?status=${tab.value}` : "/appointments/workspace/ai-conversations"}
-            className={`rounded-full px-3 py-1.5 font-medium ${status === tab.value || (!status && !tab.value) ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-100"}`}
+            className={`rounded-full px-3 py-1.5 font-medium transition-colors ${
+              status === tab.value || (!status && !tab.value) ? "bg-violet-600 text-white" : "text-zinc-500 hover:bg-violet-50 hover:text-violet-700"
+            }`}
           >
             {tab.label}
           </Link>
@@ -51,20 +90,18 @@ export default async function AiConversationsPage({ searchParams }: { searchPara
       </div>
 
       {conversations.length === 0 ? (
-        <p className="rounded-xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-400">No conversations yet.</p>
+        <EmptyState title="No conversations yet" description="Once a patient chats with Appointment AI on your booking page, it'll show up here." />
       ) : (
         <ul className="flex flex-col gap-2">
           {conversations.map((c) => (
             <li key={c.id}>
               <Link
                 href={`/appointments/workspace/ai-conversations/${c.id}`}
-                className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4 hover:border-zinc-300"
+                className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4 transition-colors hover:border-zinc-300 hover:shadow-sm"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[c.status] ?? STATUS_STYLES.active}`}>
-                      {c.status}
-                    </span>
+                    <Badge tone={STATUS_TONE[c.status] ?? "zinc"}>{c.status}</Badge>
                     <span className="text-xs text-zinc-400">{formatDateTime(c.updatedAt)}</span>
                   </div>
                   <p className="mt-1 truncate text-sm text-zinc-700">{c.lastMessagePreview ?? "No messages yet."}</p>

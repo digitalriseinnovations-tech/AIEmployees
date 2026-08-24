@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect } from "@/lib/appointments/context";
 import { computeAppointmentReadiness } from "@/lib/appointments/readiness";
+import { PageHeader, Card, Badge } from "./_components/ui";
 
 const CHECKLIST_LABELS: Record<string, string> = {
   hasActiveLocation: "An active location is configured",
@@ -17,51 +18,48 @@ export default async function AppointmentAIOverviewPage() {
   const readiness = await computeAppointmentReadiness(supabase, business.businessId);
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 p-8">
-      <header className="border-b pb-4">
-        <Link href="/" className="text-sm underline">
-          &larr; Back to workspace
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold">Appointment AI configuration</h1>
-        <p className="text-sm text-zinc-500">{business.businessName}</p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Appointment AI configuration" description={business.businessName} />
 
-      <section className="rounded-lg border p-6">
-        <p className="text-sm font-medium">
-          Status:{" "}
-          <span className={readiness.status === "ready" ? "text-emerald-600" : "text-amber-600"}>
-            {readiness.status === "ready" ? "Ready" : "Configuring"}
-          </span>
-        </p>
+      <Card>
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium text-zinc-700">Status:</p>
+          <Badge tone={readiness.status === "ready" ? "emerald" : "amber"}>{readiness.status === "ready" ? "Ready" : "Configuring"}</Badge>
+        </div>
         <ul className="mt-4 flex flex-col gap-2 text-sm">
           {Object.entries(readiness.checklist).map(([key, complete]) => (
-            <li key={key} className="flex items-center gap-2">
-              <span aria-hidden="true">{complete ? "✅" : "⬜"}</span>
-              <span className={complete ? "text-zinc-700" : "text-zinc-500"}>
-                {CHECKLIST_LABELS[key] ?? key}
+            <li key={key} className="flex items-center gap-2.5">
+              <span
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${
+                  complete ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-400"
+                }`}
+                aria-hidden="true"
+              >
+                {complete ? "✓" : ""}
               </span>
+              <span className={complete ? "text-zinc-700" : "text-zinc-500"}>{CHECKLIST_LABELS[key] ?? key}</span>
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
-      <nav className="grid grid-cols-2 gap-4">
-        <Link href="/appointments/location" className="rounded border p-4 text-sm hover:bg-zinc-50">
-          Location &amp; timezone
-        </Link>
-        <Link href="/appointments/services" className="rounded border p-4 text-sm hover:bg-zinc-50">
-          Services
-        </Link>
-        <Link href="/appointments/resources" className="rounded border p-4 text-sm hover:bg-zinc-50">
-          Resources
-        </Link>
-        <Link href="/appointments/availability" className="rounded border p-4 text-sm hover:bg-zinc-50">
-          Weekly availability
-        </Link>
-        <Link href="/appointments/public-page" className="rounded border p-4 text-sm hover:bg-zinc-50">
-          Public booking page
-        </Link>
-      </nav>
-    </main>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {[
+          { href: "/appointments/location", label: "Location & timezone" },
+          { href: "/appointments/services", label: "Services" },
+          { href: "/appointments/resources", label: "Practitioners" },
+          { href: "/appointments/availability", label: "Weekly availability" },
+          { href: "/appointments/public-page", label: "Public booking page" },
+        ].map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className="rounded-xl border border-zinc-200 bg-white p-4 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+          >
+            {link.label}
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -43,7 +43,7 @@ export function DashboardFilters({
             type="button"
             onClick={() => setPreset(preset)}
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              activePreset === preset ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+              activePreset === preset ? "bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-100" : "text-zinc-500 hover:text-zinc-800"
             }`}
           >
             {PERIOD_PRESET_LABELS[preset]}
@@ -53,7 +53,7 @@ export function DashboardFilters({
           type="button"
           onClick={() => setPreset("custom")}
           className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            activePreset === "custom" ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
+            activePreset === "custom" ? "bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-100" : "text-zinc-500 hover:text-zinc-800"
           }`}
         >
           Custom
