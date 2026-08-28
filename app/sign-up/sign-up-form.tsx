@@ -1,15 +1,42 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useActionState } from "react";
 import Link from "next/link";
-import { signUpAction, type SignUpActionResult } from "@/lib/auth/actions";
+import {
+  signUpAction,
+  resendVerificationAction,
+  type SignUpActionResult,
+  type ResendVerificationActionResult,
+} from "@/lib/auth/actions";
 
-const initialState: SignUpActionResult | null = null;
+const initialSignUpState: SignUpActionResult | null = null;
+const initialResendState: ResendVerificationActionResult | null = null;
+
+function ResendVerification({ email }: { email: string }) {
+  const [state, formAction, isPending] = useActionState(
+    resendVerificationAction,
+    initialResendState,
+  );
+
+  if (state?.ok) {
+    return <p className="text-sm text-emerald-600">Sent again -- check your inbox (and spam folder).</p>;
+  }
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="email" value={email} />
+      <button type="submit" disabled={isPending} className="text-left text-sm underline disabled:opacity-50">
+        {isPending ? "Resending..." : "Didn't get it? Resend the confirmation email"}
+      </button>
+    </form>
+  );
+}
 
 export function SignUpForm() {
+  const [email, setEmail] = useState("");
   const [state, formAction, isPending] = useActionState(
     signUpAction,
-    initialState,
+    initialSignUpState,
   );
 
   if (state?.ok && state.status === "confirmation_required") {
@@ -17,10 +44,11 @@ export function SignUpForm() {
       <div className="mx-auto flex max-w-sm flex-col gap-4 p-8">
         <h1 className="text-xl font-semibold">Check your email</h1>
         <p className="text-sm text-zinc-600">
-          We sent a confirmation link to the email address you entered.
+          We sent a confirmation link to {email || "the email address you entered"}.
           Follow the link to finish creating your account, then come back
           and sign in.
         </p>
+        <ResendVerification email={email} />
         <Link href="/sign-in" className="text-sm underline">
           Go to sign in
         </Link>
@@ -41,6 +69,8 @@ export function SignUpForm() {
           name="email"
           required
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           className="rounded border px-3 py-2"
         />
       </label>

@@ -6,7 +6,7 @@ import { SignInForm } from "./sign-in-form";
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirectTo?: string }>;
+  searchParams: Promise<{ redirectTo?: string; error?: string; reset?: string }>;
 }) {
   const userResult = await requireUser();
   if (userResult.ok) {
@@ -18,5 +18,12 @@ export default async function SignInPage({
     ? params.redirectTo
     : "";
 
-  return <SignInForm redirectTo={redirectTo} />;
+  const banner =
+    params.error === "confirmation_failed"
+      ? { tone: "error" as const, message: "That confirmation link is invalid or has expired. Please try again." }
+      : params.reset === "success"
+        ? { tone: "success" as const, message: "Password updated. Sign in with your new password." }
+        : undefined;
+
+  return <SignInForm redirectTo={redirectTo} banner={banner} />;
 }

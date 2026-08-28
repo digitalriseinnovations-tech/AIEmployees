@@ -6,7 +6,13 @@ import { signInAction, type SignInActionResult } from "@/lib/auth/actions";
 
 const initialState: SignInActionResult | null = null;
 
-export function SignInForm({ redirectTo }: { redirectTo: string }) {
+export function SignInForm({
+  redirectTo,
+  banner,
+}: {
+  redirectTo: string;
+  banner?: { tone: "error" | "success"; message: string };
+}) {
   const [state, formAction, isPending] = useActionState(
     signInAction,
     initialState,
@@ -19,6 +25,9 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     >
       <h1 className="text-xl font-semibold">Sign in</h1>
       <input type="hidden" name="redirectTo" value={redirectTo} />
+      {banner && (
+        <p className={`text-sm ${banner.tone === "error" ? "text-red-600" : "text-emerald-600"}`}>{banner.message}</p>
+      )}
       <label className="flex flex-col gap-1 text-sm">
         Email
         <input
@@ -53,6 +62,9 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
       >
         {isPending ? "Signing in..." : "Sign in"}
       </button>
+      <p className="text-sm text-zinc-600">
+        <Link href="/forgot-password" className="underline">Forgot password?</Link>
+      </p>
       <p className="text-sm text-zinc-600">
         Need an account? <Link href="/sign-up" className="underline">Sign up</Link>
       </p>
