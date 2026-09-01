@@ -36,12 +36,14 @@ export async function signUpAction(
 ): Promise<SignUpActionResult> {
   const email = formData.get("email");
   const password = formData.get("password");
+  const confirmPassword = formData.get("confirmPassword");
 
   if (
     typeof email !== "string" ||
     !email.includes("@") ||
     typeof password !== "string" ||
-    password.length < 8
+    password.length < 8 ||
+    password !== confirmPassword
   ) {
     return { ok: false, reason: "invalid_input" };
   }
