@@ -724,45 +724,54 @@ export type Database = {
       }
       resources: {
         Row: {
+          areas_of_focus: string[] | null
           bio: string | null
           business_id: string
           created_at: string
           id: string
           is_active: boolean
+          languages: string[] | null
           linked_user_id: string | null
           location_id: string
           name: string
           photo_url: string | null
+          qualifications: string[] | null
           resource_type: string
           specialty: string | null
           title: string | null
           updated_at: string
         }
         Insert: {
+          areas_of_focus?: string[] | null
           bio?: string | null
           business_id: string
           created_at?: string
           id?: string
           is_active?: boolean
+          languages?: string[] | null
           linked_user_id?: string | null
           location_id: string
           name: string
           photo_url?: string | null
+          qualifications?: string[] | null
           resource_type: string
           specialty?: string | null
           title?: string | null
           updated_at?: string
         }
         Update: {
+          areas_of_focus?: string[] | null
           bio?: string | null
           business_id?: string
           created_at?: string
           id?: string
           is_active?: boolean
+          languages?: string[] | null
           linked_user_id?: string | null
           location_id?: string
           name?: string
           photo_url?: string | null
+          qualifications?: string[] | null
           resource_type?: string
           specialty?: string | null
           title?: string | null

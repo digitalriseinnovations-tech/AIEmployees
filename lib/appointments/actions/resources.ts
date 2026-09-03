@@ -8,7 +8,10 @@ import {
   upsertResourceInternal,
   setResourceActiveInternal,
   setResourceServiceCapabilityInternal,
+  uploadPractitionerPhotoInternal,
+  removePractitionerPhotoInternal,
   type ResourceActionResult,
+  type PhotoActionResult,
 } from "./resources-internal";
 
 async function resolveBusinessOrRedirect() {
@@ -36,7 +39,9 @@ export async function upsertResourceAction(
     title: formData.get("title"),
     specialty: formData.get("specialty"),
     bio: formData.get("bio"),
-    photoUrl: formData.get("photoUrl"),
+    qualifications: formData.get("qualifications"),
+    languages: formData.get("languages"),
+    areasOfFocus: formData.get("areasOfFocus"),
     linkedUserId: formData.get("linkedUserId"),
   });
 
@@ -64,6 +69,34 @@ export async function setResourceActiveAction(resourceId: string, isActive: bool
   if (result.ok) {
     revalidatePath("/appointments/resources");
     revalidatePath("/appointments");
+    revalidatePath("/");
+  }
+  return result;
+}
+
+export async function uploadPractitionerPhotoAction(resourceId: string, file: File): Promise<PhotoActionResult> {
+  const business = await resolveBusinessOrRedirect();
+  const supabase = await createClient();
+
+  const result = await uploadPractitionerPhotoInternal(supabase, business.businessId, resourceId, file);
+
+  if (result.ok) {
+    revalidatePath(`/appointments/resources/${resourceId}/edit`);
+    revalidatePath("/appointments/resources");
+    revalidatePath("/");
+  }
+  return result;
+}
+
+export async function removePractitionerPhotoAction(resourceId: string): Promise<PhotoActionResult> {
+  const business = await resolveBusinessOrRedirect();
+  const supabase = await createClient();
+
+  const result = await removePractitionerPhotoInternal(supabase, business.businessId, resourceId);
+
+  if (result.ok) {
+    revalidatePath(`/appointments/resources/${resourceId}/edit`);
+    revalidatePath("/appointments/resources");
     revalidatePath("/");
   }
   return result;

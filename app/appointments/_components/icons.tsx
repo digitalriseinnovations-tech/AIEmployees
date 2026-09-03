@@ -156,3 +156,20 @@ export function SparkleIcon({ className = base }: IconProps) {
     </svg>
   );
 }
+
+export function CameraIcon({ className = base }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h1.2l.7-1.2a1 1 0 0 1 .87-.5h3.46a1 1 0 0 1 .87.5l.7 1.2h1.2A1.5 1.5 0 0 1 15 7v6.5A1.5 1.5 0 0 1 13.5 15h-9A1.5 1.5 0 0 1 3 13.5V7Z" />
+      <circle cx="9" cy="10" r="2.6" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ className = base }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 6h12M8 6V4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6m-7 0 .6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9L14 6" />
+    </svg>
+  );
+}

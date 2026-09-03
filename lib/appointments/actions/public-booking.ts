@@ -68,6 +68,58 @@ export async function fetchPublicAvailabilityAction(params: {
   });
 }
 
+export type NextAvailablePerResource = { resourceId: string; nextAvailableAt: string | null };
+
+const ANY_AVAILABLE_KEY = "any";
+const NEXT_AVAILABLE_WINDOW_DAYS = 14;
+
+/**
+ * "Next available" for each practitioner card (T-013 Phase 5) -- reuses
+ * the exact same real engine (publicComputeAvailableSlots ->
+ * computeAvailableSlots) the datetime step already calls, just with a
+ * wider date window (default 14 days, vs. the datetime step's single
+ * selected day) so a practitioner whose next slot isn't today still shows
+ * a real earliest time rather than nothing. One call per eligible
+ * resource, plus one extra call with no resourceId filter for the "any
+ * available" card (resourceId "any" in the result, matching
+ * booking-flow.tsx's own ANY_AVAILABLE sentinel) -- never fabricated,
+ * never derived by just taking the min of the per-resource results (which
+ * would silently drift from what picking "Any available" at the datetime
+ * step actually offers).
+ */
+export async function fetchNextAvailablePerResourceAction(params: {
+  businessId: string;
+  serviceId: string;
+  resourceIds: string[];
+}): Promise<NextAvailablePerResource[]> {
+  const admin = createAdminClient();
+  const now = new Date();
+  const dateFrom = now;
+  const dateTo = new Date(now.getTime() + NEXT_AVAILABLE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+
+  function earliestOf(slots: AvailableSlot[]): string | null {
+    return slots.reduce<string | null>((min, s) => (min === null || s.startsAt < min ? s.startsAt : min), null);
+  }
+
+  const [anyEntry, ...perResourceEntries] = await Promise.all([
+    publicComputeAvailableSlots(admin, { businessId: params.businessId, serviceId: params.serviceId, dateFrom, dateTo }).then(
+      (slots) => ({ resourceId: ANY_AVAILABLE_KEY, nextAvailableAt: earliestOf(slots) }),
+    ),
+    ...params.resourceIds.map(async (resourceId) => {
+      const slots = await publicComputeAvailableSlots(admin, {
+        businessId: params.businessId,
+        serviceId: params.serviceId,
+        resourceId,
+        dateFrom,
+        dateTo,
+      });
+      return { resourceId, nextAvailableAt: earliestOf(slots) };
+    }),
+  ]);
+
+  return [anyEntry, ...perResourceEntries];
+}
+
 export async function holdPublicAppointmentAction(params: {
   businessId: string;
   serviceId: string;

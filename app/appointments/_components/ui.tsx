@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { getPractitionerInitials } from "@/lib/appointments/practitioner-display";
 
 /**
  * Small, reusable design-system primitives for the authenticated Clinic
@@ -160,5 +161,34 @@ export function LinkButton({
     <Link href={href} className={`${buttonVariants[variant]} ${className}`}>
       {children}
     </Link>
+  );
+}
+
+const avatarSizes = {
+  sm: "h-9 w-9 text-xs",
+  md: "h-14 w-14 text-base",
+  lg: "h-24 w-24 text-2xl",
+};
+
+/** Real photo when configured; otherwise a real initials avatar -- never a placeholder stock photo. */
+export function PractitionerAvatar({
+  name,
+  photoUrl,
+  size = "md",
+}: {
+  name: string;
+  photoUrl: string | null;
+  size?: keyof typeof avatarSizes;
+}) {
+  if (photoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element -- practitioner photos live in Supabase Storage, an external host next/image cannot optimize without additional per-deployment configuration; a plain <img> keeps this a small, safe change.
+    return <img src={photoUrl} alt={name} className={`${avatarSizes[size]} shrink-0 rounded-full object-cover ring-1 ring-zinc-200`} />;
+  }
+  return (
+    <span
+      className={`flex ${avatarSizes[size]} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-semibold text-indigo-700 ring-1 ring-zinc-200`}
+    >
+      {getPractitionerInitials(name)}
+    </span>
   );
 }

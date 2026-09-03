@@ -17,6 +17,9 @@ export type PublicResource = {
   specialty: string | null;
   bio: string | null;
   photoUrl: string | null;
+  qualifications: string[] | null;
+  languages: string[] | null;
+  areasOfFocus: string[] | null;
 };
 
 export type BusinessHoursRow = { dayOfWeek: number; opens: string; closes: string };
@@ -77,9 +80,14 @@ export async function fetchPublicClinicConfig(supabase: Client, slug: string): P
     .eq("is_active", true)
     .order("name");
 
+  // Explicit allow-list, deliberately never `select *`: this is the one
+  // boundary anon/patient traffic's practitioner data flows through, so
+  // every column named here is a column that becomes public. Private
+  // fields (linked_user_id, and any future email/phone/internal-notes
+  // column) must never be added to this list.
   const { data: resourcesRaw } = await supabase
     .from("resources")
-    .select("id, name, title, specialty, bio, photo_url")
+    .select("id, name, title, specialty, bio, photo_url, qualifications, languages, areas_of_focus")
     .eq("business_id", business.id)
     .eq("is_active", true)
     .order("name");
@@ -126,6 +134,9 @@ export async function fetchPublicClinicConfig(supabase: Client, slug: string): P
       specialty: r.specialty,
       bio: r.bio,
       photoUrl: r.photo_url,
+      qualifications: r.qualifications,
+      languages: r.languages,
+      areasOfFocus: r.areas_of_focus,
     })),
     resourceServiceLinks: (linksRaw ?? []).map((l) => ({ resourceId: l.resource_id, serviceId: l.service_id })),
     businessHours: deriveBusinessHours(rulesRaw ?? []),

@@ -5,16 +5,25 @@ import Link from "next/link";
 import type { PublicClinicConfig } from "@/lib/appointments/public-booking-queries";
 import {
   fetchPublicAvailabilityAction,
+  fetchNextAvailablePerResourceAction,
   holdPublicAppointmentAction,
   confirmPublicAppointmentAction,
 } from "@/lib/appointments/actions/public-booking";
 import { resolveDisplayTimeZone, type TimeZoneDisplayPreference } from "@/lib/appointments/timezones";
 import { useVisitorTimeZone } from "./use-visitor-time-zone";
 import { TimeZoneCaption, TimeZoneToggle } from "./time-zone-toggle";
+import { AnyAvailableCard, PractitionerCard, PractitionerCardAvatar } from "./practitioner-card";
 
 type Slot = { resourceId: string; startsAt: string; endsAt: string };
 type Step = "service" | "practitioner" | "patient-type" | "datetime" | "contact" | "confirmed";
 const ANY_AVAILABLE = "any";
+const STEPS: { key: Step; label: string }[] = [
+  { key: "service", label: "Service" },
+  { key: "practitioner", label: "Practitioner" },
+  { key: "patient-type", label: "Patient type" },
+  { key: "datetime", label: "Date & Time" },
+  { key: "contact", label: "Your details" },
+];
 
 function todayDateInputValue() {
   return new Date().toISOString().slice(0, 10);
@@ -35,8 +44,8 @@ function formatFullDate(iso: string, timeZone: string) {
   return new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone });
 }
 
-const CARD = "rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition-all hover:border-zinc-900 hover:shadow-md";
-const CARD_SELECTED = "rounded-2xl border-2 border-zinc-900 bg-white p-4 text-left shadow-sm";
+export const CARD = "rounded-2xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition-all hover:border-zinc-900 hover:shadow-md";
+export const CARD_SELECTED = "rounded-2xl border-2 border-zinc-900 bg-white p-4 text-left shadow-sm";
 const PRIMARY_BUTTON =
   "w-full rounded-full bg-zinc-900 px-6 py-3.5 text-[15px] font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40";
 const SECONDARY_BUTTON = "text-sm font-medium text-zinc-500 hover:text-zinc-800";
@@ -76,6 +85,32 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
     const ids = new Set(clinic.resourceServiceLinks.filter((l) => l.serviceId === serviceId).map((l) => l.resourceId));
     return clinic.resources.filter((r) => ids.has(r.id));
   }, [clinic, serviceId]);
+
+  // undefined = not fetched yet ("Checking availability…"), null = fetched
+  // but genuinely nothing in the window -- both real states the card
+  // distinguishes, never fabricated (T-013 Phase 5).
+  const [nextAvailableByResource, setNextAvailableByResource] = useState<Record<string, string | null>>({});
+  const [, startNextAvailableTransition] = useTransition();
+  useEffect(() => {
+    if (step !== "practitioner" || !serviceId) return;
+    let cancelled = false;
+    startNextAvailableTransition(async () => {
+      setNextAvailableByResource({});
+      const results = await fetchNextAvailablePerResourceAction({
+        businessId: clinic.businessId,
+        serviceId,
+        resourceIds: eligibleResources.map((r) => r.id),
+      });
+      if (cancelled) return;
+      const next: Record<string, string | null> = {};
+      for (const entry of results) next[entry.resourceId] = entry.nextAvailableAt;
+      setNextAvailableByResource(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, serviceId, clinic.businessId, eligibleResources]);
+
   useEffect(() => {
     if (step !== "datetime" || !serviceId) return;
     const dateFrom = `${date}T00:00:00.000Z`;
@@ -159,23 +194,36 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
     });
   }
 
-  const heldResourceName = hold
-    ? (clinic.resources.find((r) => r.id === hold.resourceId)?.name ?? "your practitioner")
-    : "";
+  const heldResource = hold ? clinic.resources.find((r) => r.id === hold.resourceId) : undefined;
+  const heldResourceName = heldResource?.name ?? "your practitioner";
+  const currentStepIndex = STEPS.findIndex((s) => s.key === step);
 
   return (
     <div className="flex flex-col gap-6">
       {step !== "confirmed" && (
-        <div className="flex items-center gap-1.5">
-          {(["service", "practitioner", "patient-type", "datetime", "contact"] as Step[]).map((s, i) => (
-            <div
-              key={s}
-              className={`h-1 flex-1 rounded-full ${
-                (["service", "practitioner", "patient-type", "datetime", "contact"] as Step[]).indexOf(step) >= i
-                  ? "bg-zinc-900"
-                  : "bg-zinc-100"
-              }`}
-            />
+        <div className="flex items-center">
+          {STEPS.map((s, i) => (
+            <div key={s.key} className="flex flex-1 items-center last:flex-initial">
+              <div className="flex flex-col items-center gap-1">
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    currentStepIndex > i
+                      ? "bg-zinc-900 text-white"
+                      : currentStepIndex === i
+                        ? "bg-zinc-900 text-white ring-4 ring-zinc-200"
+                        : "bg-zinc-100 text-zinc-400"
+                  }`}
+                >
+                  {currentStepIndex > i ? "✓" : i + 1}
+                </span>
+                <span className={`hidden text-[11px] font-medium sm:block ${currentStepIndex >= i ? "text-zinc-900" : "text-zinc-400"}`}>
+                  {s.label}
+                </span>
+              </div>
+              {i < STEPS.length - 1 && (
+                <div className={`mx-1 h-0.5 flex-1 rounded-full ${currentStepIndex > i ? "bg-zinc-900" : "bg-zinc-100"}`} />
+              )}
+            </div>
           ))}
         </div>
       )}
@@ -207,38 +255,39 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
 
       {step === "practitioner" && (
         <section className="flex flex-col gap-4">
-          <button type="button" onClick={() => setStep("service")} className={SECONDARY_BUTTON}>
-            &larr; Back
-          </button>
           <h2 className="text-lg font-semibold text-zinc-900">Choose a practitioner</h2>
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-3">
+            <AnyAvailableCard
+              selected={resourceChoice === ANY_AVAILABLE}
+              onSelect={() => setResourceChoice(ANY_AVAILABLE)}
+              nextAvailableAt={nextAvailableByResource[ANY_AVAILABLE]}
+              timeZone={timeZone}
+              now={new Date()}
+            />
+            {eligibleResources.map((r) => (
+              <PractitionerCard
+                key={r.id}
+                resource={r}
+                selected={resourceChoice === r.id}
+                onSelect={() => setResourceChoice(r.id)}
+                nextAvailableAt={nextAvailableByResource[r.id]}
+                timeZone={timeZone}
+                now={new Date()}
+              />
+            ))}
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <button type="button" onClick={() => setStep("service")} className={SECONDARY_BUTTON}>
+              &larr; Back
+            </button>
             <button
               type="button"
-              onClick={() => {
-                setResourceChoice(ANY_AVAILABLE);
-                setStep("patient-type");
-              }}
-              className={resourceChoice === ANY_AVAILABLE ? CARD_SELECTED : CARD}
+              disabled={!resourceChoice}
+              onClick={() => setStep("patient-type")}
+              className="rounded-full bg-zinc-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <p className="font-medium text-zinc-900">Any available</p>
-              <p className="mt-0.5 text-sm text-zinc-500">The earliest available practitioner</p>
+              Continue &rarr;
             </button>
-            {eligibleResources.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => {
-                  setResourceChoice(r.id);
-                  setStep("patient-type");
-                }}
-                className={CARD}
-              >
-                <p className="font-medium text-zinc-900">{r.name}</p>
-                {(r.title || r.specialty) && (
-                  <p className="mt-0.5 text-sm text-zinc-500">{[r.title, r.specialty].filter(Boolean).join(" · ")}</p>
-                )}
-              </button>
-            ))}
           </div>
         </section>
       )}
@@ -323,12 +372,15 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
 
       {step === "contact" && hold && (
         <section className="flex flex-col gap-4">
-          <div className="rounded-2xl bg-zinc-50 p-4 text-sm">
-            <p className="font-medium text-zinc-900">{service?.name}</p>
-            <p className="mt-0.5 text-zinc-500">
-              {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
-            </p>
-            <p className="text-zinc-500">with {heldResourceName}</p>
+          <div className="flex items-center gap-3 rounded-2xl bg-zinc-50 p-4 text-sm">
+            {heldResource && <PractitionerCardAvatar name={heldResource.name} photoUrl={heldResource.photoUrl} size="compact" />}
+            <div className="min-w-0">
+              <p className="font-medium text-zinc-900">{service?.name}</p>
+              <p className="mt-0.5 text-zinc-500">
+                {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
+              </p>
+              <p className="text-zinc-500">with {heldResourceName}</p>
+            </div>
           </div>
           <h2 className="text-lg font-semibold text-zinc-900">Your details</h2>
           <div className="flex flex-col gap-3">
@@ -388,14 +440,17 @@ export function BookingFlow({ clinic }: { clinic: PublicClinicConfig }) {
             ✓
           </div>
           <h2 className="text-xl font-semibold text-zinc-900">You&apos;re booked</h2>
-          <div className="w-full rounded-2xl border border-zinc-200 p-5 text-left">
-            <p className="font-medium text-zinc-900">{service?.name}</p>
-            <p className="mt-1 text-sm text-zinc-600">with {heldResourceName}</p>
-            <p className="mt-1 text-sm text-zinc-600">{clinic.businessName}</p>
-            <p className="mt-3 text-sm text-zinc-900">
-              {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
-            </p>
-            <p className="mt-3 text-xs text-zinc-400">Reference: {confirmed.appointmentId.slice(0, 8).toUpperCase()}</p>
+          <div className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200 p-5 text-left">
+            {heldResource && <PractitionerCardAvatar name={heldResource.name} photoUrl={heldResource.photoUrl} size="compact" />}
+            <div className="min-w-0">
+              <p className="font-medium text-zinc-900">{service?.name}</p>
+              <p className="mt-1 text-sm text-zinc-600">with {heldResourceName}</p>
+              <p className="mt-1 text-sm text-zinc-600">{clinic.businessName}</p>
+              <p className="mt-3 text-sm text-zinc-900">
+                {formatFullDate(hold.startsAt, timeZone)} at {formatTime(hold.startsAt, timeZone)}
+              </p>
+              <p className="mt-3 text-xs text-zinc-400">Reference: {confirmed.appointmentId.slice(0, 8).toUpperCase()}</p>
+            </div>
           </div>
           <p className="text-sm text-zinc-500">A confirmation email is on its way to {contactEmail}.</p>
           <Link

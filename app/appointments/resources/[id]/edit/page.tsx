@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveActiveBusinessOrRedirect, canEditConfiguration } from "@/lib/appointments/context";
 import { listLinkableMembersInternal } from "@/lib/appointments/actions/resources-internal";
 import { ResourceForm } from "../../resource-form";
 import { CapabilityCheckbox } from "./capability-checkbox";
-import { FormPageHeader, Card } from "../../../_components/ui";
+import { FormPageHeader, Card, SectionHeader } from "../../../_components/ui";
 
 export default async function EditResourcePage({ params }: { params: Promise<{ id: string }> }) {
   const business = await resolveActiveBusinessOrRedirect();
@@ -15,7 +16,7 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
 
   const { data: resource } = await supabase
     .from("resources")
-    .select("id, name, resource_type, title, specialty, bio, photo_url, linked_user_id")
+    .select("id, name, resource_type, is_active, title, bio, photo_url, qualifications, languages, areas_of_focus, linked_user_id")
     .eq("id", id)
     .eq("business_id", business.businessId)
     .maybeSingle();
@@ -45,8 +46,8 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
       </Card>
 
       <Card>
-        <h2 className="text-sm font-semibold text-zinc-900">Connected services</h2>
-        <p className="mt-1 text-xs text-zinc-500">
+        <SectionHeader title="Connected services" />
+        <p className="-mt-2 text-xs text-zinc-500">
           A practitioner must be connected to at least one active service before they count as bookable.
         </p>
         <div className="mt-3 flex flex-col gap-2">
@@ -63,6 +64,19 @@ export default async function EditResourcePage({ params }: { params: Promise<{ i
             />
           ))}
         </div>
+      </Card>
+
+      <Card className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-zinc-900">Availability</p>
+          <p className="mt-0.5 text-xs text-zinc-500">Weekly working hours are configured separately.</p>
+        </div>
+        <Link
+          href={`/appointments/availability?resourceId=${resource.id}`}
+          className="shrink-0 text-sm font-medium text-indigo-600 hover:text-indigo-700"
+        >
+          Manage availability &rarr;
+        </Link>
       </Card>
     </div>
   );
