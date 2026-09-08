@@ -21,9 +21,10 @@ const PAGE_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/appointments/services", title: "Services" },
   { prefix: "/appointments/resources", title: "Practitioners" },
   { prefix: "/appointments/availability", title: "Availability" },
-  { prefix: "/appointments/public-page", title: "Website" },
+  { prefix: "/appointments/public-page", title: "Public Booking" },
   { prefix: "/appointments/workspace/integrations", title: "Integrations" },
   { prefix: "/appointments/workspace/knowledge", title: "Website knowledge" },
+  { prefix: "/appointments", title: "Setup Checklist" },
 ];
 
 function pageTitleFor(pathname: string): string {

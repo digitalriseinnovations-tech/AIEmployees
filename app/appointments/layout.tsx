@@ -44,7 +44,6 @@ export default async function AppointmentsLayout({ children }: { children: React
       moreLinks={
         canManage
           ? [
-              { href: "/appointments/public-page", label: "Website" },
               { href: "/appointments/workspace/integrations", label: "Integrations" },
               { href: "/appointments/workspace/knowledge", label: "Website knowledge" },
             ]

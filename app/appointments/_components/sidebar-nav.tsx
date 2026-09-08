@@ -15,6 +15,8 @@ import {
   RemindersIcon,
   SettingsIcon,
   MoreIcon,
+  LinkIcon,
+  ChecklistIcon,
 } from "./icons";
 
 type NavItem = {
@@ -74,6 +76,8 @@ function buildGroups(params: { canManage: boolean; showMySchedule: boolean; esca
         { href: "/appointments/services", label: "Services", icon: ServicesIcon },
         { href: "/appointments/availability", label: "Availability", icon: AvailabilityIcon },
         { href: "/appointments/workspace/activity", label: "Reminders", icon: RemindersIcon },
+        { href: "/appointments/public-page", label: "Public Booking", icon: LinkIcon },
+        { href: "/appointments", label: "Setup Checklist", icon: ChecklistIcon },
       ],
     });
   }
@@ -81,8 +85,10 @@ function buildGroups(params: { canManage: boolean; showMySchedule: boolean; esca
   return groups;
 }
 
+const EXACT_MATCH_ONLY = new Set(["/appointments/workspace", "/appointments"]);
+
 function isActive(pathname: string, href: string): boolean {
-  return href === "/appointments/workspace" ? pathname === href : pathname.startsWith(href);
+  return EXACT_MATCH_ONLY.has(href) ? pathname === href : pathname.startsWith(href);
 }
 
 function NavLink({ item, active }: { item: NavItem; active: boolean }) {
