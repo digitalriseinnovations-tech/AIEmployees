@@ -10,6 +10,7 @@ import {
   lookupAppointment,
 } from "@/lib/appointments/ai-core";
 import { createTestBusiness, createBookableAppointmentDomainSetup, cleanupTestBusiness, type TestBusiness } from "../setup/fixtures";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Same "always relative to now, well inside the 60-day booking horizon"
 // convention as tests/appointments/public-booking-rpcs.test.ts -- ai-core.ts
@@ -86,6 +87,7 @@ describe("ai-core.ts: AI Reception readiness layer", () => {
       startsAt: daysFromNow(2),
       contactName: "AI Core Patient",
       contactEmail: `ai-core-patient-${crypto.randomUUID()}@example.test`,
+      origin: "http://localhost:3000",
     });
     expect(bookResult.ok).toBe(true);
     if (!bookResult.ok) return;
@@ -102,10 +104,11 @@ describe("ai-core.ts: AI Reception readiness layer", () => {
       appointmentId,
       accessToken,
       newStartsAt: daysFromNow(3),
+      origin: "http://localhost:3000",
     });
     expect(rescheduleResult.ok).toBe(true);
 
-    const cancelResult = await cancelAppointment({ appointmentId, accessToken, reason: "Patient request" });
+    const cancelResult = await cancelAppointment({ appointmentId, accessToken, reason: "Patient request", origin: "http://localhost:3000" });
     expect(cancelResult.ok).toBe(true);
 
     const afterCancel = await lookupAppointment(appointmentId, accessToken);
@@ -121,6 +124,7 @@ describe("ai-core.ts: AI Reception readiness layer", () => {
       startsAt,
       contactName: "First Patient",
       contactEmail: `ai-core-first-${crypto.randomUUID()}@example.test`,
+      origin: "http://localhost:3000",
     });
     expect(first.ok).toBe(true);
 
@@ -131,8 +135,40 @@ describe("ai-core.ts: AI Reception readiness layer", () => {
       startsAt,
       contactName: "Second Patient",
       contactEmail: `ai-core-second-${crypto.randomUUID()}@example.test`,
+      origin: "http://localhost:3000",
     });
     expect(second.ok).toBe(false);
     if (!second.ok) expect(second.reason).toBe("slot_conflict");
+  });
+
+  it("T-014.3 regression: a successful AI-created booking's confirmation job is actually dispatched, not left stranded at attempt_count 0", async () => {
+    const admin = createAdminClient();
+    const result = await bookAppointment({
+      businessId: business.id,
+      serviceId,
+      resourceId,
+      startsAt: daysFromNow(5),
+      contactName: "Dispatch Regression Patient",
+      contactEmail: `ai-core-dispatch-${crypto.randomUUID()}@example.test`,
+      origin: "http://localhost:3000",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const { data: job } = await admin
+      .from("notification_jobs")
+      .select("status, attempt_count")
+      .eq("appointment_id", result.value.appointmentId)
+      .eq("notification_type", "confirmation")
+      .single();
+
+    // The exact bug this regresses: before T-014.3, ai-core.ts's
+    // bookAppointment() never called dispatchJobByCorrelation at all, so
+    // this row stayed at status='pending', attempt_count=0 forever (never
+    // even attempted once, so the reminder cron's retry sweep -- which
+    // only picks up attempt_count > 0 -- could never rescue it either).
+    // A real dispatch attempt (success or a real, retryable failure) always
+    // increments attempt_count at least once.
+    expect(job?.attempt_count).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,7 @@ import {
   publicCancelAppointment,
   publicComputeAvailableSlots,
   fetchPublicAppointmentByToken,
+  dispatchJobByCorrelation,
   type PublicBookingResult,
   type PublicConfirmResult,
   type PublicRescheduleResult,
@@ -115,6 +116,8 @@ export async function bookAppointment(params: {
   contactEmail: string;
   contactPhone?: string;
   notes?: string;
+  /** Real request origin, for the confirmation email's manage link -- required, never defaulted, same discipline as every other origin-dependent send in this codebase (T-014.3). */
+  origin: string;
 }): Promise<BookAppointmentResult> {
   const admin = createAdminClient();
   const holdResult = await publicHoldAppointmentSlot(admin, {
@@ -134,7 +137,11 @@ export async function bookAppointment(params: {
     contactPhone: params.contactPhone,
     notes: params.notes,
   });
+  // Never dispatch on a failed confirm -- only a real, DB-confirmed
+  // appointment ever gets a confirmation email attempted.
   if (!confirmResult.ok) return confirmResult;
+
+  await dispatchJobByCorrelation(admin, confirmResult.correlationId, params.origin);
 
   return {
     ok: true,
@@ -148,8 +155,12 @@ export async function rescheduleAppointment(params: {
   appointmentId: string;
   accessToken: string;
   newStartsAt: string;
+  origin: string;
 }): Promise<PublicBookingResult<PublicRescheduleResult>> {
-  return publicRequestAppointmentReschedule(createAdminClient(), params);
+  const admin = createAdminClient();
+  const result = await publicRequestAppointmentReschedule(admin, params);
+  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId, params.origin);
+  return result;
 }
 
 /** Cancels a confirmed appointment, authorized by its access token. */
@@ -157,8 +168,12 @@ export async function cancelAppointment(params: {
   appointmentId: string;
   accessToken: string;
   reason?: string;
+  origin: string;
 }): Promise<PublicBookingResult<PublicCancelResult>> {
-  return publicCancelAppointment(createAdminClient(), params);
+  const admin = createAdminClient();
+  const result = await publicCancelAppointment(admin, params);
+  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId, params.origin);
+  return result;
 }
 
 /** Looks up an appointment's current details, authorized by its access token. Returns null for a wrong token or a nonexistent appointment -- never distinguishes the two. */

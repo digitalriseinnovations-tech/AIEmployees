@@ -22,6 +22,7 @@ export type Database = {
           created_at: string
           id: string
           role: string
+          tool_debug: Json | null
           tool_name: string | null
         }
         Insert: {
@@ -31,6 +32,7 @@ export type Database = {
           created_at?: string
           id?: string
           role: string
+          tool_debug?: Json | null
           tool_name?: string | null
         }
         Update: {
@@ -40,6 +42,7 @@ export type Database = {
           created_at?: string
           id?: string
           role?: string
+          tool_debug?: Json | null
           tool_name?: string | null
         }
         Relationships: [

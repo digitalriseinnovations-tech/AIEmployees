@@ -52,17 +52,50 @@ export async function getRecentMessages(supabase: Client, conversationId: string
   return (data ?? []).reverse().map((row) => ({ role: row.role as "user" | "assistant", content: row.content }));
 }
 
+/**
+ * toolDebug: optional, sanitized per-tool-call execution records for this
+ * turn (T-014.3) -- never patient PII, raw prompts, or secrets; see the
+ * ToolDebugEntry type in orchestrator.ts and this column's own migration
+ * comment. Null for a turn with no tool calls, same as toolName.
+ */
 export async function appendMessage(
   supabase: Client,
-  params: { conversationId: string; businessId: string; role: "user" | "assistant"; content: string; toolName?: string },
+  params: {
+    conversationId: string;
+    businessId: string;
+    role: "user" | "assistant";
+    content: string;
+    toolName?: string;
+    toolDebug?: unknown[];
+  },
 ): Promise<void> {
-  await supabase.from("ai_conversation_messages").insert({
+  const baseRow = {
     conversation_id: params.conversationId,
     business_id: params.businessId,
     role: params.role,
     content: params.content.slice(0, 4000),
     tool_name: params.toolName ?? null,
-  });
+  };
+  const toolDebug = params.toolDebug && params.toolDebug.length > 0 ? (params.toolDebug as never) : null;
+
+  const { error } = await supabase.from("ai_conversation_messages").insert({ ...baseRow, tool_debug: toolDebug });
+  if (!error) return;
+
+  // Deployment-ordering safety net, not a general-purpose retry: if this
+  // environment's migration adding tool_debug (T-014.3) hasn't been
+  // applied yet, the WHOLE insert above fails on an unknown column --
+  // silently breaking ordinary transcript logging (content/tool_name),
+  // not just the new diagnostic data, until someone notices. Retry once
+  // without tool_debug so a pre-migration deploy never regresses existing
+  // behavior; any other failure is logged and given up on (never thrown --
+  // logging must not break the conversation turn itself), same as before.
+  if (error.message.includes("tool_debug")) {
+    const { error: retryError } = await supabase.from("ai_conversation_messages").insert(baseRow);
+    if (retryError) console.error("[ai_conversation_messages] appendMessage insert failed even without tool_debug:", retryError.message);
+    else console.error("[ai_conversation_messages] tool_debug column missing -- apply migration 20260909090000; diagnostic data for this turn was not recorded.");
+    return;
+  }
+  console.error("[ai_conversation_messages] appendMessage insert failed:", error.message);
 }
 
 export type ConversationUpdate = {

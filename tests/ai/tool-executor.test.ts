@@ -27,6 +27,7 @@ function baseContext(overrides: Partial<ToolExecutionContext> = {}): ToolExecuti
     identity: null,
     resourceNameById: new Map(),
     lastServiceId: null,
+    origin: "http://localhost:3000",
     ...overrides,
   };
 }

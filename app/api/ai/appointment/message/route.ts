@@ -27,6 +27,13 @@ function statusForOrchestratorFailure(reason: string): number {
   return 502;
 }
 
+/** Derived directly from this request's own headers, never the ambient next/headers() API -- explicit and reliable regardless of how deep in the call chain it's ultimately used (T-012.2/T-014.3 both found the ambient API's context-propagation less trustworthy than reading the real request object directly). */
+function resolveOrigin(request: NextRequest): string {
+  const host = request.headers.get("host") ?? "localhost:3000";
+  const proto = request.headers.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
@@ -45,6 +52,7 @@ export async function POST(request: NextRequest) {
     businessSlug,
     conversationId: typeof conversationId === "string" && conversationId.length > 0 ? conversationId : undefined,
     message,
+    origin: resolveOrigin(request),
   });
 
   if (!result.ok) {

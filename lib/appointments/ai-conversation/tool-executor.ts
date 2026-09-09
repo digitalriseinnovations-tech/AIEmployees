@@ -34,6 +34,8 @@ export type ToolExecutionContext = {
   resourceNameById: Map<string, string>;
   /** The serviceId from this conversation's most recent successful find_availability call -- confirm_booking's own fallback when the model's copy of that id drifts across turns (see confirm_booking's case). */
   lastServiceId: string | null;
+  /** Real request origin, threaded from the API route through to confirm_booking/reschedule_booking/cancel_booking's confirmation/reschedule/cancellation email (T-014.3) -- never a hardcoded host. */
+  origin: string;
 };
 
 export type ToolExecutionOutcome = {
@@ -164,6 +166,7 @@ export async function executeTool(toolName: string, rawInput: unknown, context: 
         contactName: input.contactName,
         contactEmail: input.contactEmail,
         contactPhone: input.contactPhone,
+        origin: context.origin,
       });
       if (!result.ok) {
         return {
@@ -252,6 +255,7 @@ export async function executeTool(toolName: string, rawInput: unknown, context: 
         appointmentId: context.identity.appointmentId,
         accessToken: context.identity.accessToken,
         newStartsAt: input.newStartsAt,
+        origin: context.origin,
       });
       if (!result.ok) {
         return {
@@ -273,6 +277,7 @@ export async function executeTool(toolName: string, rawInput: unknown, context: 
         appointmentId: context.identity.appointmentId,
         accessToken: context.identity.accessToken,
         reason: input.reason,
+        origin: context.origin,
       });
       if (!result.ok) {
         return { toolName, resultForModel: { error: result.reason, message: "The cancellation could not be completed." } };

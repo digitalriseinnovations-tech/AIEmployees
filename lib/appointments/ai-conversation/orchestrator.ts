@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Anthropic from "@anthropic-ai/sdk";
+import { APIConnectionTimeoutError } from "@anthropic-ai/sdk";
 import type { Database } from "@/lib/supabase/database.types";
 import { lookupClinic, lookupAppointment } from "../ai-core";
 import { anthropicToolDefinitions } from "./tools";
@@ -20,6 +21,33 @@ import { getAnthropicClient, APPOINTMENT_AI_MODEL } from "@/lib/ai/anthropic-cli
 import { localDateKey } from "./date-resolution";
 
 type Client = SupabaseClient<Database>;
+
+/**
+ * T-014.3: sanitized, structured per-tool-call diagnostics -- never
+ * patient PII, raw model prompts/arguments, or secrets. Persisted on the
+ * turn's own assistant message (ai_conversation_messages.tool_debug) so a
+ * real production escalation like the ones this task traced can be
+ * diagnosed from stored data next time without a manual reproduction
+ * script. See the migration comment for the exact contract.
+ */
+export type ToolDebugCategory =
+  | "MODEL_TOOL_ARGUMENT_ERROR"
+  | "TOOL_EXECUTION_ERROR"
+  | "TIMEOUT"
+  | "MODEL_CONTINUED_AFTER_SUCCESS"
+  | "ORCHESTRATOR_STATE_ERROR"
+  | "UNKNOWN";
+
+export type ToolDebugEntry = {
+  toolName: string;
+  status: "success" | "error";
+  errorCategory: ToolDebugCategory | null;
+  durationMs: number;
+  appointmentCreated: boolean;
+  appointmentId: string | null;
+};
+
+const ARGUMENT_ERROR_CODES = new Set(["invalid_arguments", "unknown_tool"]);
 
 // Cost/abuse controls, per the approved T-011 sprint review §14 -- every
 // number here is a hard code-enforced cap, never a prompt instruction the
@@ -59,6 +87,33 @@ function safeFallbackReply(): string {
  * outcome depend on tool-executor.ts's own real results, never on
  * whether the model happened to say anything.
  */
+/** Distinguishes a genuine Anthropic request timeout (MODEL_CALL_TIMEOUT_MS) from any other API/network failure, for T-014.3's tool_debug categorization -- never assumed without checking the real error type. */
+function isAnthropicTimeout(err: unknown): boolean {
+  return err instanceof APIConnectionTimeoutError;
+}
+
+/**
+ * A deliberately narrow, high-signal pattern match -- not a general
+ * sentiment classifier -- for the exact phrasing a booking-confirmation
+ * claim takes ("your appointment is booked/confirmed", "you're all set").
+ * Used only to gate a reply that has zero tool call backing it AND no
+ * pre-existing appointment (see the toolUseBlocks.length === 0 branch
+ * above) -- both conditions must hold, so this never fires on ordinary
+ * conversation about an appointment that's genuinely already confirmed.
+ */
+const UNCONFIRMED_SUCCESS_PATTERNS = [
+  /\bis booked\b/i,
+  /\byou'?re (all set|booked)\b/i,
+  /\bappointment is confirmed\b/i,
+  /\bbooking is confirmed\b/i,
+  /\bhave booked\b/i,
+  /\bsuccessfully booked\b/i,
+];
+
+function looksLikeUnconfirmedSuccessClaim(text: string): boolean {
+  return UNCONFIRMED_SUCCESS_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 function successReplyFor(type: "booked" | "rescheduled" | "cancelled"): string {
   if (type === "booked") return "You're all set -- your appointment is confirmed. You'll receive a confirmation email shortly.";
   if (type === "rescheduled") return "Done -- your appointment has been rescheduled. You'll receive an updated confirmation email shortly.";
@@ -85,7 +140,7 @@ function textFromResponse(response: Anthropic.Message): string {
  */
 export async function handleConversationTurn(
   supabase: Client,
-  params: { businessSlug: string; conversationId?: string; message: string; now?: Date },
+  params: { businessSlug: string; conversationId?: string; message: string; now?: Date; origin: string },
 ): Promise<OrchestratorOutcome> {
   const now = params.now ?? new Date();
   const trimmedMessage = params.message.trim();
@@ -153,6 +208,7 @@ export async function handleConversationTurn(
     identity,
     resourceNameById,
     lastServiceId: gatheredServiceId,
+    origin: params.origin,
   };
 
   let finalReply: string | null = null;
@@ -165,8 +221,10 @@ export async function handleConversationTurn(
   let identityCleared = false;
   let successThisTurn: "booked" | "rescheduled" | "cancelled" | null = null;
   let latestServiceId = gatheredServiceId;
+  const toolDebugEntries: ToolDebugEntry[] = [];
 
   const anthropic = getAnthropicClient();
+  const turnStartedAt = Date.now();
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS_PER_TURN; round++) {
@@ -184,7 +242,30 @@ export async function handleConversationTurn(
       const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
 
       if (toolUseBlocks.length === 0) {
-        finalReply = textFromResponse(response) || safeFallbackReply();
+        const candidateReply = textFromResponse(response) || safeFallbackReply();
+        if (bookedAppointmentId === null && looksLikeUnconfirmedSuccessClaim(candidateReply)) {
+          // Real, live-reproduced failure mode (T-014.3): the model can
+          // claim a booking succeeded in plain text without ever calling
+          // confirm_booking -- no tool_use block at all, so successThisTurn
+          // is never set and bookedAppointmentId stays genuinely null. This
+          // is exactly the one thing this whole AI layer must never do (see
+          // the orchestrator's own module doc / T-011: "the model proposes,
+          // deterministic code confirms" -- never the model's text alone).
+          // Escalate honestly instead of relaying an unconfirmed claim.
+          finalReply = safeFallbackReply();
+          await escalateConversation(supabase, conversation.id, "model_claimed_success_without_tool_call");
+          escalated = true;
+          toolDebugEntries.push({
+            toolName: "model_text_only",
+            status: "error",
+            errorCategory: "ORCHESTRATOR_STATE_ERROR",
+            durationMs: Date.now() - turnStartedAt,
+            appointmentCreated: false,
+            appointmentId: null,
+          });
+        } else {
+          finalReply = candidateReply;
+        }
         break;
       }
 
@@ -192,9 +273,25 @@ export async function handleConversationTurn(
 
       const toolResultBlocks: Anthropic.ToolResultBlockParam[] = [];
       for (const toolUse of toolUseBlocks) {
+        const toolStartedAt = Date.now();
         const outcome = await executeTool(toolUse.name, toolUse.input, toolContext);
+        const durationMs = Date.now() - toolStartedAt;
         lastToolCall = outcome.toolName;
         lastToolResultSummary = JSON.stringify(outcome.resultForModel).slice(0, 500);
+
+        const errorCode =
+          typeof outcome.resultForModel === "object" && outcome.resultForModel && "error" in outcome.resultForModel
+            ? String((outcome.resultForModel as { error: unknown }).error)
+            : null;
+        const createdAppointmentId = outcome.bookedAppointment?.appointmentId ?? null;
+        toolDebugEntries.push({
+          toolName: outcome.toolName,
+          status: errorCode ? "error" : "success",
+          errorCategory: errorCode ? (ARGUMENT_ERROR_CODES.has(errorCode) ? "MODEL_TOOL_ARGUMENT_ERROR" : "TOOL_EXECUTION_ERROR") : null,
+          durationMs,
+          appointmentCreated: createdAppointmentId !== null,
+          appointmentId: createdAppointmentId,
+        });
 
         if (outcome.offeredSlots) {
           latestOfferedSlots = outcome.offeredSlots;
@@ -228,8 +325,16 @@ export async function handleConversationTurn(
       }
       messages.push({ role: "user", content: toolResultBlocks });
     }
-  } catch {
+  } catch (err) {
     finalReply = safeFallbackReply();
+    toolDebugEntries.push({
+      toolName: "model_call",
+      status: "error",
+      errorCategory: isAnthropicTimeout(err) ? "TIMEOUT" : "UNKNOWN",
+      durationMs: Date.now() - turnStartedAt,
+      appointmentCreated: false,
+      appointmentId: null,
+    });
   }
 
   if (finalReply === null) {
@@ -248,6 +353,26 @@ export async function handleConversationTurn(
       await escalateConversation(supabase, conversation.id, "excessive_tool_loop");
       escalated = true;
     }
+  } else if (successThisTurn && escalated) {
+    // T-014.3: a real booking/reschedule/cancellation genuinely succeeded
+    // this turn (bookedAppointmentId/newIdentity are already set correctly
+    // either way -- this never affects the real data), but the model also
+    // called request_human_help in the same turn -- redundantly, or for a
+    // real but separate reason (e.g. a follow-up medical question). Never
+    // let whatever the model said last stand alone and risk implying the
+    // booking didn't happen; lead with the guaranteed-true outcome, same
+    // successReplyFor() already trusted for the loop-exhaustion case above,
+    // and keep the model's own text as real additional context rather than
+    // discarding it.
+    finalReply = `${successReplyFor(successThisTurn)} ${finalReply}`;
+    toolDebugEntries.push({
+      toolName: lastToolCall ?? "request_human_help",
+      status: "error",
+      errorCategory: "MODEL_CONTINUED_AFTER_SUCCESS",
+      durationMs: 0,
+      appointmentCreated: bookedAppointmentId !== null,
+      appointmentId: bookedAppointmentId,
+    });
   }
 
   await appendMessage(supabase, {
@@ -256,6 +381,7 @@ export async function handleConversationTurn(
     role: "assistant",
     content: finalReply,
     toolName: lastToolCall ?? undefined,
+    toolDebug: toolDebugEntries,
   });
 
   const gatheredFields: Record<string, unknown> = { ...conversation.gatheredFields };

@@ -12,6 +12,7 @@ import {
   publicCancelAppointment,
   publicComputeAvailableSlots,
   fetchPublicAppointmentByToken,
+  dispatchJobByCorrelation,
   type PublicBookingResult,
   type PublicHoldResult,
   type PublicConfirmResult,
@@ -19,7 +20,6 @@ import {
   type PublicCancelResult,
   type PublicAppointmentDetail,
 } from "@/lib/appointments/public-booking";
-import { dispatchNotification } from "@/lib/notifications/dispatch";
 
 /**
  * Every action in this file is intentionally reachable with NO session at
@@ -141,7 +141,7 @@ export async function confirmPublicAppointmentAction(params: {
 }): Promise<PublicBookingResult<PublicConfirmResult>> {
   const admin = createAdminClient();
   const result = await publicConfirmAppointmentHold(admin, params);
-  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId);
+  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId, await resolveOrigin());
   return result;
 }
 
@@ -152,7 +152,7 @@ export async function reschedulePublicAppointmentAction(params: {
 }): Promise<PublicBookingResult<PublicRescheduleResult>> {
   const admin = createAdminClient();
   const result = await publicRequestAppointmentReschedule(admin, params);
-  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId);
+  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId, await resolveOrigin());
   return result;
 }
 
@@ -163,7 +163,7 @@ export async function cancelPublicAppointmentAction(params: {
 }): Promise<PublicBookingResult<PublicCancelResult>> {
   const admin = createAdminClient();
   const result = await publicCancelAppointment(admin, params);
-  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId);
+  if (result.ok) await dispatchJobByCorrelation(admin, result.correlationId, await resolveOrigin());
   return result;
 }
 
@@ -172,24 +172,4 @@ export async function fetchPublicAppointmentAction(
   accessToken: string,
 ): Promise<PublicAppointmentDetail | null> {
   return fetchPublicAppointmentByToken(createAdminClient(), appointmentId, accessToken);
-}
-
-/**
- * Each public_* write RPC creates at most one notification_jobs row per
- * call, tagged with the SAME correlation_id it returns -- looking the job
- * up by that exact id (rather than "most recent pending for this
- * appointment") means this can never accidentally pick up and re-send a
- * different, unrelated pending job for the same appointment.
- */
-async function dispatchJobByCorrelation(admin: ReturnType<typeof createAdminClient>, correlationId: string) {
-  const { data: job } = await admin
-    .from("notification_jobs")
-    .select("id")
-    .eq("correlation_id", correlationId)
-    .eq("status", "pending")
-    .maybeSingle();
-  if (!job) return;
-
-  const origin = await resolveOrigin();
-  await dispatchNotification(admin, job.id, { origin });
 }

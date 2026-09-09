@@ -2,8 +2,34 @@ import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { PatientType } from "@/lib/appointments/booking";
 import { computeAvailableSlots, type AvailableSlot } from "@/lib/appointments/availability";
+import { dispatchNotification } from "@/lib/notifications/dispatch";
 
 type Client = SupabaseClient<Database>;
+
+/**
+ * The one real dispatch mechanism for every public_* booking write --
+ * structured web booking (lib/appointments/actions/public-booking.ts) and
+ * the AI Receptionist (lib/appointments/ai-core.ts's bookAppointment) both
+ * call this exact function after a successful hold/confirm, rather than
+ * each having its own copy (T-014.3: the AI path previously had none at
+ * all, so a real AI-confirmed booking's confirmation email was created but
+ * never sent). Looks the job up by the correlation_id THIS call's own RPC
+ * returned, never "most recent pending for this appointment" -- so it can
+ * never pick up and re-send a different, unrelated pending job, and a
+ * second call with the same correlationId is a safe no-op once the job's
+ * status has moved off 'pending' (dispatchNotification's own idempotency).
+ */
+export async function dispatchJobByCorrelation(admin: Client, correlationId: string, origin: string): Promise<void> {
+  const { data: job } = await admin
+    .from("notification_jobs")
+    .select("id")
+    .eq("correlation_id", correlationId)
+    .eq("status", "pending")
+    .maybeSingle();
+  if (!job) return;
+
+  await dispatchNotification(admin, job.id, { origin });
+}
 
 /**
  * Public-booking counterpart to lib/appointments/booking.ts's
