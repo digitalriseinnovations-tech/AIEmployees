@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveSearchWindow, filterSlotsByPreference, localDateKey, localMinutesOfDay } from "@/lib/appointments/ai-conversation/date-resolution";
+import { resolveSearchWindow, filterSlotsByPreference, localDateKey, localMinutesOfDay, formatSlotDisplay } from "@/lib/appointments/ai-conversation/date-resolution";
 import type { AvailableSlot } from "@/lib/appointments/availability";
 
 const TZ = "America/New_York";
@@ -83,5 +83,47 @@ describe("filterSlotsByPreference", () => {
 
   it("never widens the result -- an empty real slot list stays empty regardless of preference", () => {
     expect(filterSlotsByPreference([], TZ, { timeOfDay: "morning" })).toEqual([]);
+  });
+});
+
+describe("formatSlotDisplay (T-014.5)", () => {
+  // Exact expected values below are independently computed via Node's own
+  // Intl.DateTimeFormat, not guessed or hardcoded from a "-4/-5 hours"
+  // assumption -- this proves the formatter is genuine timezone-aware
+  // conversion, not an offset patch, per T-014.5's explicit requirement.
+
+  it("America/Toronto during daylight saving time (EDT, UTC-4)", () => {
+    // Live-verified real defect this fixes: the model previously said
+    // "4:00 PM" for this exact instant; the real America/Toronto local
+    // time is noon.
+    const result = formatSlotDisplay("2026-07-15T16:00:00.000Z", "America/Toronto");
+    expect(result).toEqual({ displayDate: "Wednesday, July 15", displayTime: "12:00 PM", timezone: "America/Toronto" });
+  });
+
+  it("America/Toronto outside daylight saving time (EST, UTC-5)", () => {
+    // Same UTC hour, different time of year -- the offset must come from
+    // the IANA zone's real DST rules for that date, not a fixed constant.
+    const result = formatSlotDisplay("2026-01-15T16:00:00.000Z", "America/Toronto");
+    expect(result).toEqual({ displayDate: "Thursday, January 15", displayTime: "11:00 AM", timezone: "America/Toronto" });
+  });
+
+  it("a non-whole-hour UTC offset (Asia/Kolkata, UTC+5:30)", () => {
+    const result = formatSlotDisplay("2026-09-15T16:00:00.000Z", "Asia/Kolkata");
+    expect(result).toEqual({ displayDate: "Tuesday, September 15", displayTime: "9:30 PM", timezone: "Asia/Kolkata" });
+  });
+
+  it("date rollover -- the clinic-local calendar date differs from the UTC date", () => {
+    // 2026-09-16T02:30:00Z is still the evening of September 15th in
+    // America/Toronto -- the displayed DATE must follow local time, never
+    // the raw UTC date.
+    const result = formatSlotDisplay("2026-09-16T02:30:00.000Z", "America/Toronto");
+    expect(result).toEqual({ displayDate: "Tuesday, September 15", displayTime: "10:30 PM", timezone: "America/Toronto" });
+  });
+
+  it("never alters the underlying machine instant -- display is presentation-only", () => {
+    const iso = "2026-09-21T16:00:00.000Z";
+    formatSlotDisplay(iso, "America/Toronto");
+    expect(iso).toBe("2026-09-21T16:00:00.000Z"); // the input string itself is never mutated
+    expect(new Date(iso).toISOString()).toBe(iso); // and re-parsing it is still the exact same real instant
   });
 });

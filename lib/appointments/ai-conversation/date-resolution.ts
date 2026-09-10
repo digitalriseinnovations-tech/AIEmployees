@@ -38,6 +38,27 @@ export function localDateKey(instant: Date, timeZone: string): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * T-014.5: the ONE deterministic, timezone-aware formatter for a
+ * patient-facing appointment time -- never a raw ISO string, never
+ * something the model derives itself. A live, verified defect (T-014.4)
+ * showed the model treating a UTC instant's raw hour digits as if they
+ * were already clinic-local (16:00Z spoken as "4:00 PM" when the real
+ * America/Toronto local time is 12:00 PM) -- exactly the kind of
+ * arithmetic Intl's timezone-aware formatting exists to make unnecessary.
+ * Only ever used for DISPLAY; the real source of truth stays the ISO
+ * `startsAt`/`endsAt` string everywhere else (RPCs, the database, slot
+ * matching) -- this never rounds, shifts, or reinterprets that value.
+ */
+export type SlotDisplay = { displayDate: string; displayTime: string; timezone: string };
+
+export function formatSlotDisplay(instant: string, timeZone: string): SlotDisplay {
+  const date = new Date(instant);
+  const displayDate = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long", month: "long", day: "numeric" }).format(date);
+  const displayTime = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+  return { displayDate, displayTime, timezone: timeZone };
+}
+
 /** Minutes since local midnight, in the given timezone. */
 export function localMinutesOfDay(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(instant);

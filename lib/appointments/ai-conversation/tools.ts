@@ -53,8 +53,14 @@ export const toolSchemas = {
   }),
 
   find_availability: z.object({
-    serviceId: z.string().uuid(),
-    practitionerId: z.string().uuid().optional(),
+    // Deliberately NOT .uuid()-validated (T-014.4 live evidence, same
+    // reasoning as confirm_booking's serviceId below) -- the model can
+    // pass a natural-language slug ("cleaning") instead of the real id
+    // several turns after discover_services returned it. The executor
+    // falls back to this conversation's own remembered serviceId rather
+    // than failing the whole call outright.
+    serviceId: z.string(),
+    practitionerId: z.string().optional(),
     relativeDate: relativeDate.optional(),
     dayOfWeek: dayOfWeek.optional(),
     weekOffset: z.union([z.literal(0), z.literal(1)]).optional(),
@@ -120,7 +126,7 @@ export function anthropicToolDefinitions(): Anthropic.Tool[] {
     {
       name: "find_availability",
       description:
-        "Get REAL, currently open time slots for a service. Never guess or state a time is available without calling this first. Express the patient's day/time preference structurally, never as a raw timestamp.",
+        "Get REAL, currently open time slots for a service. Never guess or state a time is available without calling this first. Express the patient's day/time preference structurally, never as a raw timestamp. Each returned slot includes displayDate/displayTime, already converted to the clinic's local timezone -- speak those verbatim to the patient; never compute your own conversion from startsAt/endsAt.",
       input_schema: {
         type: "object",
         properties: {
@@ -139,7 +145,7 @@ export function anthropicToolDefinitions(): Anthropic.Tool[] {
     {
       name: "confirm_booking",
       description:
-        "Book the appointment. startsAt/practitionerId MUST be copied verbatim from a slot find_availability actually returned earlier in this same conversation -- never invented. Only call once service, a chosen real slot, patient type, name, and email are all known.",
+        "Book the appointment. startsAt/practitionerId MUST be copied verbatim from a slot find_availability actually returned earlier in this same conversation -- never invented. Only call once the patient has clearly said they want that specific slot booked. Fields you supplied in an earlier call this conversation are remembered automatically -- you do not need to repeat them, only pass what's new. If something is still missing, the result tells you exactly which fields, so ask only for those. On success, the result includes displayDate/displayTime for the confirmed appointment, already converted to the clinic's local timezone -- your confirmation message to the patient MUST use those verbatim, never your own reading of startsAt.",
       input_schema: {
         type: "object",
         properties: {
@@ -151,19 +157,19 @@ export function anthropicToolDefinitions(): Anthropic.Tool[] {
           contactEmail: { type: "string" },
           contactPhone: { type: "string" },
         },
-        required: ["serviceId", "practitionerId", "startsAt", "patientType", "contactName", "contactEmail"],
+        required: [],
       },
     },
     {
       name: "lookup_booking",
       description:
-        "Look up the patient's own existing appointment. Requires the patient to have supplied their booking management link or reference code in the conversation -- if they haven't, ask them for it instead of calling this.",
+        "Look up the patient's own existing appointment. Requires the patient to have supplied their booking management link or reference code in the conversation -- if they haven't, ask them for it instead of calling this. The result includes displayDate/displayTime, already converted to the clinic's local timezone -- speak those verbatim, never your own reading of startsAt.",
       input_schema: { type: "object", properties: {} },
     },
     {
       name: "reschedule_booking",
       description:
-        "Reschedule the patient's own existing appointment (same identity requirement as lookup_booking). This can only change the TIME, never the practitioner -- every option this tool offers is already with the appointment's existing practitioner, and the patient stays with that same practitioner after rescheduling. Never tell a patient rescheduling will move them to a different practitioner. TWO-STEP tool, always in this order: STEP 1 -- call with day/time preference fields and no newStartsAt, to see real open times (do NOT call find_availability for a reschedule -- this tool already looks up the right service and practitioner on its own). STEP 2 -- once the patient has picked one of the times you were just given, call this SAME tool AGAIN, this time with newStartsAt set to that exact value, to actually commit the change. Never call this repeatedly with no newStartsAt once real options have already been shown -- move straight to step 2.",
+        "Reschedule the patient's own existing appointment (same identity requirement as lookup_booking). This can only change the TIME, never the practitioner -- every option this tool offers is already with the appointment's existing practitioner, and the patient stays with that same practitioner after rescheduling. Never tell a patient rescheduling will move them to a different practitioner. TWO-STEP tool, always in this order: STEP 1 -- call with day/time preference fields and no newStartsAt, to see real open times (do NOT call find_availability for a reschedule -- this tool already looks up the right service and practitioner on its own). STEP 2 -- once the patient has picked one of the times you were just given, call this SAME tool AGAIN, this time with newStartsAt set to that exact value, to actually commit the change. Never call this repeatedly with no newStartsAt once real options have already been shown -- move straight to step 2. Every returned slot and the final committed result include displayDate/displayTime, already converted to the clinic's local timezone -- speak those verbatim, never your own reading of a raw timestamp.",
       input_schema: {
         type: "object",
         properties: {

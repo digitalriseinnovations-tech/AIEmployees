@@ -5,7 +5,8 @@ import { APIConnectionTimeoutError } from "@anthropic-ai/sdk";
 import type { Database } from "@/lib/supabase/database.types";
 import { lookupClinic, lookupAppointment } from "../ai-core";
 import { anthropicToolDefinitions } from "./tools";
-import { executeTool, type ToolExecutionContext } from "./tool-executor";
+import { executeTool, type ToolExecutionContext, type ToolExecutionOutcome } from "./tool-executor";
+import type { BookingDraft } from "./booking-draft";
 import { extractAppointmentIdentity } from "./identity";
 import {
   createConversation,
@@ -19,8 +20,46 @@ import { buildAppointmentAiSystemPrompt, buildAppointmentAiMessages, type Conver
 import { escalateConversation, ESCALATION_MESSAGE } from "@/lib/ai/escalation";
 import { getAnthropicClient, APPOINTMENT_AI_MODEL } from "@/lib/ai/anthropic-client";
 import { localDateKey } from "./date-resolution";
+import type { AvailableSlot } from "../availability";
 
 type Client = SupabaseClient<Database>;
+
+/**
+ * T-014.6: THE root cause of the recurring excessive_tool_loop drift,
+ * live-reproduced three separate times (dental demo, 2026-09-10). The
+ * model often calls find_availability more than once in a single turn to
+ * cover multiple candidate days/practitioners for one patient request
+ * (e.g. "any day this week", "Thursday or Friday too?") -- and its OWN
+ * reply to the patient can describe options from ALL of those calls. But
+ * this file used to unconditionally REPLACE previouslyOfferedSlots with
+ * only the MOST RECENT call's results (even an empty result for a day
+ * that turned out to have nothing), silently discarding real, valid
+ * slots the model had already promised the patient earlier in the same
+ * turn. confirm_booking correctly refuses a slot outside
+ * previouslyOfferedSlots (slot_not_offered, safe -- never a wrong
+ * booking), but that forces the model to re-call find_availability to
+ * recover; one recovery usually fits the round budget, a second one
+ * (stacked with a missing-field round, say) exhausts it.
+ *
+ * The fix: the FIRST find_availability/reschedule-listing call in a turn
+ * still REPLACES (a fresh turn's search correctly supersedes stale
+ * cross-turn state -- this is what already correctly invalidates an
+ * old selection when the patient changes date/practitioner/service
+ * turn-to-turn, per T-014.6 Phase 5). Any SUBSEQUENT call within that
+ * SAME turn instead MERGES with what the turn has already found, so a
+ * slot mentioned earlier in the same reply stays real and bookable.
+ * Deduped by (resourceId, startsAt) -- never invents a slot, only unions
+ * sets the server itself already returned as genuinely available.
+ */
+function mergeOfferedSlots(existing: AvailableSlot[], incoming: AvailableSlot[]): AvailableSlot[] {
+  const merged = [...existing];
+  for (const slot of incoming) {
+    if (!merged.some((s) => s.resourceId === slot.resourceId && s.startsAt === slot.startsAt)) {
+      merged.push(slot);
+    }
+  }
+  return merged;
+}
 
 /**
  * T-014.3: sanitized, structured per-tool-call diagnostics -- never
@@ -47,7 +86,13 @@ export type ToolDebugEntry = {
   appointmentId: string | null;
 };
 
-const ARGUMENT_ERROR_CODES = new Set(["invalid_arguments", "unknown_tool"]);
+const ARGUMENT_ERROR_CODES = new Set(["invalid_arguments", "unknown_tool", "missing_fields", "slot_not_offered"]);
+
+/** T-014.4 Phase 5: once a real transactional success has happened THIS turn, none of these may ever actually run again this turn -- see the round loop's guard below. */
+const TRANSACTIONAL_TOOL_NAMES = new Set(["confirm_booking", "find_availability", "reschedule_booking", "cancel_booking"]);
+
+/** T-014.6 Phase 3: pure, side-effect-free reads -- safe to serve from a same-turn cache on a byte-identical repeat call. Never confirm_booking/reschedule_booking/cancel_booking/request_human_help, which always execute for real. */
+const READ_ONLY_CACHEABLE_TOOLS = new Set(["discover_services", "list_practitioners", "find_availability"]);
 
 // Cost/abuse controls, per the approved T-011 sprint review §14 -- every
 // number here is a hard code-enforced cap, never a prompt instruction the
@@ -104,10 +149,27 @@ function isAnthropicTimeout(err: unknown): boolean {
 const UNCONFIRMED_SUCCESS_PATTERNS = [
   /\bis booked\b/i,
   /\byou'?re (all set|booked)\b/i,
-  /\bappointment is confirmed\b/i,
-  /\bbooking is confirmed\b/i,
+  // T-014.6 live evidence (dental demo, 2026-09-10): the model said
+  // "Appointment confirmed for Tuesday..." with zero tool calls -- the
+  // original /\bappointment is confirmed\b/i required "is" immediately
+  // before "confirmed" and missed this. The linking verb is now optional
+  // so "confirmed", "is confirmed", "has been confirmed", and "was
+  // confirmed" are all caught, for both "appointment" and "booking".
+  /\bappointment (?:is |has been |was )?confirmed\b/i,
+  /\bbooking (?:is |has been |was )?confirmed\b/i,
+  /\bconfirmed for\b/i,
   /\bhave booked\b/i,
   /\bsuccessfully booked\b/i,
+  // T-014.4 live evidence (dental demo, 2026-09-10): "I have you booked"
+  // slipped through the original patterns above -- "have" and "booked"
+  // aren't adjacent here. Anchored on the declarative "I have/I've"
+  // lead-in specifically (not just "have ... booked" anywhere) so this
+  // doesn't also catch a legitimate offer like "would you like me to
+  // have you booked for that time?".
+  /\bI(?:'ve| have) (?:got )?you booked\b/i,
+  /\bconfirmation (?:email )?has been sent\b/i,
+  /\ba confirmation was (?:just )?sent\b/i,
+  /\bwe have your contact details on file\b/i,
 ];
 
 function looksLikeUnconfirmedSuccessClaim(text: string): boolean {
@@ -191,6 +253,10 @@ export async function handleConversationTurn(
   // confirm_booking has a reliable fallback if the model's own copy of
   // this opaque id drifts across turns (see tool-executor.ts).
   const gatheredServiceId = (conversation.gatheredFields as { lastServiceId?: string }).lastServiceId ?? null;
+  // T-014.4: every confirm_booking field the model has ever validly
+  // supplied this conversation, accumulated deterministically -- see
+  // booking-draft.ts. Read the same way lastServiceId already is above.
+  const gatheredBookingDraft = (conversation.gatheredFields as { bookingDraft?: BookingDraft }).bookingDraft ?? {};
 
   const history = await getRecentMessages(supabase, conversation.id, 20);
   await appendMessage(supabase, { conversationId: conversation.id, businessId: clinic.businessId, role: "user", content: trimmedMessage });
@@ -209,19 +275,27 @@ export async function handleConversationTurn(
     resourceNameById,
     lastServiceId: gatheredServiceId,
     origin: params.origin,
+    bookingDraft: gatheredBookingDraft,
   };
 
   let finalReply: string | null = null;
   let escalated = conversation.status === "escalated";
   let bookedAppointmentId = conversation.appointmentId;
   let latestOfferedSlots = conversation.lastOfferedSlots;
+  // T-014.6: whether a find_availability/reschedule-listing call has
+  // already replaced latestOfferedSlots THIS turn -- see the merge logic
+  // below and mergeOfferedSlots's own doc comment for the exact bug this closes.
+  let offeredSlotsReplacedThisTurn = false;
   let lastToolCall: string | null = null;
   let lastToolResultSummary: string | null = null;
   let newIdentity: { appointmentId: string; accessToken: string } | null = null;
   let identityCleared = false;
   let successThisTurn: "booked" | "rescheduled" | "cancelled" | null = null;
   let latestServiceId = gatheredServiceId;
+  let latestBookingDraft = gatheredBookingDraft;
   const toolDebugEntries: ToolDebugEntry[] = [];
+  /** T-014.6: scoped to this ONE handleConversationTurn call only -- never persisted, never shared across turns. */
+  const readOnlyCallCache = new Map<string, ToolExecutionOutcome>();
 
   const anthropic = getAnthropicClient();
   const turnStartedAt = Date.now();
@@ -273,8 +347,47 @@ export async function handleConversationTurn(
 
       const toolResultBlocks: Anthropic.ToolResultBlockParam[] = [];
       for (const toolUse of toolUseBlocks) {
+        // T-014.4 Phase 5: "success is terminal" enforced at execution
+        // time, not just in the final reply text. Once a real
+        // booking/reschedule/cancellation has genuinely succeeded this
+        // turn, a further find_availability/confirm_booking/reschedule/
+        // cancel call is never actually run again -- it gets an inert
+        // "already completed" result instead, regardless of why the model
+        // asked for it again.
+        if (successThisTurn && TRANSACTIONAL_TOOL_NAMES.has(toolUse.name)) {
+          lastToolCall = toolUse.name;
+          toolResultBlocks.push({
+            type: "tool_result",
+            tool_use_id: toolUse.id,
+            content: JSON.stringify({ already_completed: true, message: "This request already completed successfully earlier this turn. No further booking action is needed -- just confirm the outcome to the patient." }),
+          });
+          toolDebugEntries.push({
+            toolName: toolUse.name,
+            status: "success",
+            errorCategory: null,
+            durationMs: 0,
+            appointmentCreated: bookedAppointmentId !== null,
+            appointmentId: bookedAppointmentId,
+          });
+          continue;
+        }
+
+        // T-014.6 Phase 3: a REDUNDANT REPEAT (the model calling a
+        // read-only tool again this turn with byte-identical canonical
+        // arguments) is never re-executed against the database -- these
+        // three tools are pure, side-effect-free reads, so an identical
+        // call within the same turn (same `now`, same DB instant) would
+        // return the same real result anyway. This is never used for
+        // confirm_booking/reschedule_booking/cancel_booking/
+        // request_human_help (real side effects, always executed for
+        // real) and never suppresses a LEGITIMATE RECHECK -- any
+        // genuinely different argument (a new day, a new practitioner, a
+        // new service) is a different cache key and always executes for real.
         const toolStartedAt = Date.now();
-        const outcome = await executeTool(toolUse.name, toolUse.input, toolContext);
+        const cacheKey = READ_ONLY_CACHEABLE_TOOLS.has(toolUse.name) ? `${toolUse.name}:${JSON.stringify(toolUse.input ?? {})}` : null;
+        const cachedOutcome = cacheKey ? readOnlyCallCache.get(cacheKey) : undefined;
+        const outcome = cachedOutcome ?? (await executeTool(toolUse.name, toolUse.input, toolContext));
+        if (cacheKey && !cachedOutcome) readOnlyCallCache.set(cacheKey, outcome);
         const durationMs = Date.now() - toolStartedAt;
         lastToolCall = outcome.toolName;
         lastToolResultSummary = JSON.stringify(outcome.resultForModel).slice(0, 500);
@@ -294,12 +407,20 @@ export async function handleConversationTurn(
         });
 
         if (outcome.offeredSlots) {
-          latestOfferedSlots = outcome.offeredSlots;
-          toolContext.previouslyOfferedSlots = outcome.offeredSlots;
+          // T-014.6: first replace, subsequent-within-this-turn merge --
+          // see mergeOfferedSlots's doc comment above for the exact live
+          // defect this closes.
+          latestOfferedSlots = offeredSlotsReplacedThisTurn ? mergeOfferedSlots(latestOfferedSlots, outcome.offeredSlots) : outcome.offeredSlots;
+          offeredSlotsReplacedThisTurn = true;
+          toolContext.previouslyOfferedSlots = latestOfferedSlots;
         }
         if (outcome.usedServiceId) {
           latestServiceId = outcome.usedServiceId;
           toolContext.lastServiceId = outcome.usedServiceId;
+        }
+        if (outcome.updatedBookingDraft) {
+          latestBookingDraft = outcome.updatedBookingDraft;
+          toolContext.bookingDraft = outcome.updatedBookingDraft;
         }
         if (outcome.bookedAppointment) {
           bookedAppointmentId = outcome.bookedAppointment.appointmentId;
@@ -396,6 +517,7 @@ export async function handleConversationTurn(
     }
   }
   if (latestServiceId) gatheredFields.lastServiceId = latestServiceId;
+  gatheredFields.bookingDraft = latestBookingDraft;
 
   await updateConversation(supabase, conversation.id, {
     gatheredFields,
