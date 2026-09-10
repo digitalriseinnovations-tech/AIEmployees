@@ -2,6 +2,7 @@
 
 import { useState, useActionState } from "react";
 import { resetPasswordAction, type ResetPasswordActionResult } from "@/lib/auth/actions";
+import { AuthLayout, PasswordField, Button, FormError } from "@/app/appointments/_components/ui";
 
 const initialState: ResetPasswordActionResult | null = null;
 
@@ -16,53 +17,49 @@ export function ResetPasswordForm() {
   const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   return (
-    <form action={formAction} className="mx-auto flex max-w-sm flex-col gap-4 p-8">
-      <h1 className="text-xl font-semibold">Set a new password</h1>
-      <label className="flex flex-col gap-1 text-sm">
-        New password
-        <input
-          type="password"
+    <AuthLayout title="Set a new password" subtitle="Choose a new password for your account.">
+      <form action={formAction} className="flex flex-col gap-5">
+        <PasswordField
+          label="New password"
           name="password"
           required
           minLength={8}
           autoComplete="new-password"
+          autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-3 py-2"
+          helperText="At least 8 characters."
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Confirm new password
-        <input
-          type="password"
+        <PasswordField
+          label="Confirm new password"
           name="confirmPassword"
           required
           minLength={8}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="rounded border px-3 py-2"
+          error={passwordsMismatch ? "Passwords do not match." : undefined}
         />
-      </label>
-      {passwordsMismatch && (
-        <p role="alert" className="text-sm text-red-600">
-          Passwords do not match.
-        </p>
-      )}
-      {state?.ok === false && (
-        <p role="alert" className="text-sm text-red-600">
-          {state.reason === "invalid_input"
-            ? "Passwords must match and be at least 8 characters."
-            : "Unable to update your password. The link may have expired -- request a new one."}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={isPending || !password || !confirmPassword || passwordsMismatch}
-        className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-      >
-        {isPending ? "Updating..." : "Update password"}
-      </button>
-    </form>
+
+        {state?.ok === false && (
+          <FormError>
+            {state.reason === "invalid_input"
+              ? "Passwords must match and be at least 8 characters."
+              : "Unable to update your password. The link may have expired — request a new one."}
+          </FormError>
+        )}
+
+        <Button
+          type="submit"
+          variant="primary"
+          loading={isPending}
+          loadingText="Updating…"
+          disabled={!password || !confirmPassword || passwordsMismatch}
+          className="w-full"
+        >
+          Update password
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

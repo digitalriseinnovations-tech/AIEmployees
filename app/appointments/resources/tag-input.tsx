@@ -37,10 +37,12 @@ export function TagInput({
   }
 
   return (
-    <div className="flex flex-col gap-1 text-sm">
-      <span>{label} <span className="text-zinc-400">(optional)</span></span>
+    <div className="flex flex-col gap-1.5 text-sm">
+      <span className="font-medium text-zinc-700">
+        {label} <span className="font-normal text-zinc-400">(optional)</span>
+      </span>
       <input type="hidden" name={name} value={JSON.stringify(tags)} />
-      <div className="flex flex-wrap items-center gap-1.5 rounded border px-3 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
         {tags.map((tag) => (
           <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pl-2.5 pr-1 text-xs font-medium text-zinc-700">
             {tag}

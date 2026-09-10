@@ -185,6 +185,25 @@ export function ChecklistIcon({ className = base }: IconProps) {
   );
 }
 
+export function EyeIcon({ className = base }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 10s2.8-5.5 8-5.5S18 10 18 10s-2.8 5.5-8 5.5S2 10 2 10Z" />
+      <circle cx="10" cy="10" r="2.3" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon({ className = base }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 2.5l15 15" />
+      <path d="M8.3 4.7A8.6 8.6 0 0 1 10 4.5c5.2 0 8 5.5 8 5.5a14.6 14.6 0 0 1-2.9 3.8M5.5 5.9C3.4 7.3 2 10 2 10s2.8 5.5 8 5.5c1 0 1.9-.2 2.7-.5" />
+      <path d="M8.1 8.1a2.3 2.3 0 0 0 3.2 3.2" />
+    </svg>
+  );
+}
+
 export function TrashIcon({ className = base }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

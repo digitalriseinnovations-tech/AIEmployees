@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { type ReactNode, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes, useId, useState } from "react";
 import Link from "next/link";
 import { getPractitionerInitials } from "@/lib/appointments/practitioner-display";
+import { SparkleIcon, EyeIcon, EyeOffIcon } from "./icons";
 
 /**
  * Small, reusable design-system primitives for the authenticated Clinic
@@ -164,6 +167,44 @@ export function LinkButton({
   );
 }
 
+function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg className={`${className} animate-spin`} viewBox="0 0 20 20" fill="none">
+      <circle className="opacity-25" cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="2.5" />
+      <path className="opacity-90" d="M18 10a8 8 0 0 0-8-8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * The same buttonVariants LinkButton already uses, as a real <button> --
+ * every form submit in the product (auth, onboarding, settings,
+ * practitioner edit) should use this instead of a hand-rolled
+ * `rounded bg-black px-4 py-2 ...` string, so a loading/disabled button
+ * looks and behaves identically everywhere (T-014 Sprint A).
+ */
+export function Button({
+  children,
+  variant = "primary",
+  loading = false,
+  loadingText,
+  className = "",
+  type = "button",
+  ...props
+}: {
+  children: ReactNode;
+  variant?: keyof typeof buttonVariants;
+  loading?: boolean;
+  loadingText?: string;
+} & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type={type} className={`${buttonVariants[variant]} ${className}`} disabled={loading || props.disabled} {...props}>
+      {loading && <Spinner />}
+      {loading ? (loadingText ?? children) : children}
+    </button>
+  );
+}
+
 const avatarSizes = {
   sm: "h-9 w-9 text-xs",
   md: "h-14 w-14 text-base",
@@ -190,5 +231,279 @@ export function PractitionerAvatar({
     >
       {getPractitionerInitials(name)}
     </span>
+  );
+}
+
+/**
+ * T-014 Sprint A -- the ONE product brand mark, extracted from app-shell.tsx's
+ * previously-private version so auth/onboarding uses the exact same gradient
+ * sparkle icon as the workspace sidebar, not a lookalike copy.
+ */
+const brandMarkSizes = {
+  sm: { box: "h-8 w-8", icon: "h-4 w-4", radius: "rounded-lg" },
+  lg: { box: "h-12 w-12", icon: "h-6 w-6", radius: "rounded-2xl" },
+};
+
+export function BrandMark({ size = "sm" }: { size?: keyof typeof brandMarkSizes }) {
+  const s = brandMarkSizes[size];
+  return (
+    <span className={`flex ${s.box} shrink-0 items-center justify-center ${s.radius} bg-gradient-to-br from-indigo-600 to-violet-600 text-white`}>
+      <SparkleIcon className={s.icon} />
+    </span>
+  );
+}
+
+/**
+ * T-014 Sprint A -- the shared professional-form field language for every
+ * basic form in the product (auth, onboarding, settings, practitioner
+ * edit). One control style, one focus treatment, one error/helper text
+ * pattern -- instead of each form hand-rolling its own `rounded border
+ * px-3 py-2` string. Labels are always connected via htmlFor/id (real
+ * <label>, not just placement), and aria-describedby links the control to
+ * its own helper/error text for screen readers (Phase 8 accessibility).
+ */
+const fieldControlClass =
+  "w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400";
+const fieldErrorClass = "border-red-300 focus:border-red-500 focus:ring-red-500/20";
+
+type FieldChromeProps = {
+  label: string;
+  helperText?: string;
+  error?: string;
+  required?: boolean;
+  containerClassName?: string;
+};
+
+function FieldLabel({ htmlFor, label, required }: { htmlFor: string; label: string; required?: boolean }) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium text-zinc-700">
+      {label}
+      {required && (
+        <span className="ml-0.5 text-red-500" aria-hidden="true">
+          *
+        </span>
+      )}
+    </label>
+  );
+}
+
+function FieldMeta({ helperId, errorId, helperText, error }: { helperId?: string; errorId?: string; helperText?: string; error?: string }) {
+  return (
+    <>
+      {helperText && !error && (
+        <p id={helperId} className="text-xs text-zinc-500">
+          {helperText}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function TextField({
+  label,
+  helperText,
+  error,
+  required,
+  containerClassName = "",
+  id,
+  className = "",
+  ...props
+}: FieldChromeProps & InputHTMLAttributes<HTMLInputElement>) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helperId = helperText ? `${fieldId}-helper` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  return (
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
+      <FieldLabel htmlFor={fieldId} label={label} required={required} />
+      <input
+        id={fieldId}
+        aria-invalid={!!error}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        required={required}
+        className={`${fieldControlClass} ${error ? fieldErrorClass : ""} ${className}`}
+        {...props}
+      />
+      <FieldMeta helperId={helperId} errorId={errorId} helperText={helperText} error={error} />
+    </div>
+  );
+}
+
+/** Same field chrome as TextField, plus a show/hide toggle -- never changes what's actually submitted, purely a display toggle on the input's own `type`. */
+export function PasswordField({
+  label,
+  helperText,
+  error,
+  required,
+  containerClassName = "",
+  id,
+  className = "",
+  ...props
+}: FieldChromeProps & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helperId = helperText ? `${fieldId}-helper` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
+      <FieldLabel htmlFor={fieldId} label={label} required={required} />
+      <div className="relative">
+        <input
+          id={fieldId}
+          type={visible ? "text" : "password"}
+          aria-invalid={!!error}
+          aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+          required={required}
+          className={`${fieldControlClass} pr-11 ${error ? fieldErrorClass : ""} ${className}`}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-700"
+        >
+          {visible ? <EyeOffIcon className="h-[18px] w-[18px]" /> : <EyeIcon className="h-[18px] w-[18px]" />}
+        </button>
+      </div>
+      <FieldMeta helperId={helperId} errorId={errorId} helperText={helperText} error={error} />
+    </div>
+  );
+}
+
+export function TextareaField({
+  label,
+  helperText,
+  error,
+  required,
+  containerClassName = "",
+  id,
+  className = "",
+  ...props
+}: FieldChromeProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helperId = helperText ? `${fieldId}-helper` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  return (
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
+      <FieldLabel htmlFor={fieldId} label={label} required={required} />
+      <textarea
+        id={fieldId}
+        aria-invalid={!!error}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        required={required}
+        className={`${fieldControlClass} resize-y ${error ? fieldErrorClass : ""} ${className}`}
+        {...props}
+      />
+      <FieldMeta helperId={helperId} errorId={errorId} helperText={helperText} error={error} />
+    </div>
+  );
+}
+
+export function SelectField({
+  label,
+  helperText,
+  error,
+  required,
+  containerClassName = "",
+  id,
+  className = "",
+  children,
+  ...props
+}: FieldChromeProps & SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helperId = helperText ? `${fieldId}-helper` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  return (
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
+      <FieldLabel htmlFor={fieldId} label={label} required={required} />
+      <select
+        id={fieldId}
+        aria-invalid={!!error}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        required={required}
+        className={`${fieldControlClass} ${error ? fieldErrorClass : ""} ${className}`}
+        {...props}
+      >
+        {children}
+      </select>
+      <FieldMeta helperId={helperId} errorId={errorId} helperText={helperText} error={error} />
+    </div>
+  );
+}
+
+/** A form-level error banner, distinct from a single field's own inline error (e.g. "incorrect email or password", a server_error fallback). */
+export function FormError({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+      {children}
+    </div>
+  );
+}
+
+/** A form-level success banner (e.g. "Saved.", "Password updated."). */
+export function FormSuccess({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">
+      {children}
+    </div>
+  );
+}
+
+/** Groups related fields within a longer form (e.g. practitioner profile vs. team-linking) -- a plain heading + stacked children, no visual card-within-card. */
+export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className="text-sm font-semibold text-zinc-900">{title}</p>
+        {description && <p className="mt-0.5 text-sm text-zinc-500">{description}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * T-014 Sprint A -- the shared branded shell for every pre-workspace screen
+ * (sign in, sign up, forgot/reset password, create clinic): the same brand
+ * mark + product name the workspace sidebar uses, a short title/subtitle,
+ * and one centered card. Never used inside the workspace itself -- that
+ * has its own AppShell.
+ */
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+  wide = false,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 px-4 py-10 sm:py-16">
+      <div className="flex w-full max-w-sm flex-col items-center gap-2.5 text-center">
+        <BrandMark size="lg" />
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-indigo-600">Appointment AI</p>
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">{title}</h1>
+        {subtitle && <p className="max-w-xs text-sm text-zinc-500">{subtitle}</p>}
+      </div>
+      <div className={`mt-7 w-full ${wide ? "max-w-md" : "max-w-sm"} rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm shadow-zinc-900/[0.03] sm:p-8`}>
+        {children}
+      </div>
+      {footer && <div className="mt-6 text-center text-sm text-zinc-500">{footer}</div>}
+    </div>
   );
 }

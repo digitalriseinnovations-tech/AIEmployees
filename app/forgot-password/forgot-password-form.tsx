@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { forgotPasswordAction, type ForgotPasswordActionResult } from "@/lib/auth/actions";
+import { AuthLayout, TextField, Button, FormError } from "@/app/appointments/_components/ui";
 
 const initialState: ForgotPasswordActionResult | null = null;
 
@@ -14,41 +15,30 @@ export function ForgotPasswordForm() {
 
   if (state?.ok) {
     return (
-      <div className="mx-auto flex max-w-sm flex-col gap-4 p-8">
-        <h1 className="text-xl font-semibold">Check your email</h1>
-        <p className="text-sm text-zinc-600">
-          If an account exists for that email address, we&apos;ve sent a link to reset your password.
-        </p>
-        <Link href="/sign-in" className="text-sm underline">
+      <AuthLayout title="Check your email" subtitle="If an account exists for that address, a reset link is on its way.">
+        <Link href="/sign-in" className="block text-center text-sm font-medium text-indigo-600 hover:text-indigo-700">
           Back to sign in
         </Link>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <form action={formAction} className="mx-auto flex max-w-sm flex-col gap-4 p-8">
-      <h1 className="text-xl font-semibold">Reset your password</h1>
-      <p className="text-sm text-zinc-600">Enter your email and we&apos;ll send you a link to reset your password.</p>
-      <label className="flex flex-col gap-1 text-sm">
-        Email
-        <input type="email" name="email" required autoComplete="email" className="rounded border px-3 py-2" />
-      </label>
-      {state?.ok === false && (
-        <p role="alert" className="text-sm text-red-600">
-          Enter a valid email address.
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={isPending}
-        className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-      >
-        {isPending ? "Sending..." : "Send reset link"}
-      </button>
-      <p className="text-sm text-zinc-600">
-        <Link href="/sign-in" className="underline">Back to sign in</Link>
-      </p>
-    </form>
+    <AuthLayout title="Reset your password" subtitle="Enter your email and we'll send you a link to reset it.">
+      <form action={formAction} className="flex flex-col gap-5">
+        <TextField label="Email" type="email" name="email" required autoComplete="email" autoFocus />
+
+        {state?.ok === false && <FormError>Enter a valid email address.</FormError>}
+
+        <div className="flex flex-col gap-3">
+          <Button type="submit" variant="primary" loading={isPending} loadingText="Sending…" className="w-full">
+            Send reset link
+          </Button>
+          <Link href="/sign-in" className="text-center text-sm font-medium text-zinc-500 hover:text-zinc-800">
+            Back to sign in
+          </Link>
+        </div>
+      </form>
+    </AuthLayout>
   );
 }

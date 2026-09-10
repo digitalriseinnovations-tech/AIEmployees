@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavContent } from "./sidebar-nav";
-import { MenuIcon, CloseIcon, BellIcon, SparkleIcon } from "./icons";
+import { MenuIcon, CloseIcon, BellIcon } from "./icons";
+import { BrandMark } from "./ui";
 import { signOutAction } from "@/lib/auth/actions";
 
 const PAGE_TITLES: { prefix: string; title: string }[] = [
@@ -75,7 +76,7 @@ export function AppShell({
           />
           <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-4">
-              <BrandMark businessName={businessName} />
+              <SidebarBrandMark businessName={businessName} />
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
@@ -164,17 +165,16 @@ export function AppShell({
 function BrandHeader({ businessName }: { businessName: string }) {
   return (
     <div className="border-b border-zinc-100 px-4 py-4">
-      <BrandMark businessName={businessName} />
+      <SidebarBrandMark businessName={businessName} />
     </div>
   );
 }
 
-function BrandMark({ businessName }: { businessName: string }) {
+/** The sidebar's own composite mark (icon + wordmark + business name) -- the icon itself is the same shared BrandMark auth/onboarding uses (T-014 Sprint A), not a lookalike copy. */
+function SidebarBrandMark({ businessName }: { businessName: string }) {
   return (
     <Link href="/appointments/workspace" className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-        <SparkleIcon className="h-4 w-4" />
-      </span>
+      <BrandMark size="sm" />
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold leading-tight text-zinc-900">Appointment AI</span>
         <span className="block truncate text-[11px] font-medium leading-tight text-indigo-500">for {businessName}</span>

@@ -8,6 +8,7 @@ import {
   type SignUpActionResult,
   type ResendVerificationActionResult,
 } from "@/lib/auth/actions";
+import { AuthLayout, TextField, PasswordField, Button, FormError, FormSuccess } from "@/app/appointments/_components/ui";
 
 const initialSignUpState: SignUpActionResult | null = null;
 const initialResendState: ResendVerificationActionResult | null = null;
@@ -19,15 +20,15 @@ function ResendVerification({ email }: { email: string }) {
   );
 
   if (state?.ok) {
-    return <p className="text-sm text-emerald-600">Sent again -- check your inbox (and spam folder).</p>;
+    return <FormSuccess>Sent again — check your inbox (and spam folder).</FormSuccess>;
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-2">
+    <form action={formAction}>
       <input type="hidden" name="email" value={email} />
-      <button type="submit" disabled={isPending} className="text-left text-sm underline disabled:opacity-50">
-        {isPending ? "Resending..." : "Resend verification email"}
-      </button>
+      <Button type="submit" variant="secondary" loading={isPending} loadingText="Resending…" className="w-full">
+        Resend verification email
+      </Button>
     </form>
   );
 }
@@ -45,92 +46,91 @@ export function SignUpForm() {
 
   if (state?.ok && state.status === "confirmation_required") {
     return (
-      <div className="mx-auto flex max-w-sm flex-col gap-4 p-8">
-        <h1 className="text-xl font-semibold">Almost there</h1>
-        <p className="text-sm text-zinc-600">
-          If <span className="font-medium text-zinc-900">{email || "that address"}</span> is a new account, we&apos;ve
-          sent a verification email -- follow the link to finish setting up your clinic. If you already have an
-          account, no new email was sent; sign in below or reset your password instead.
-        </p>
-        <div className="flex flex-col gap-2 rounded border border-zinc-200 p-3">
-          <Link href="/sign-in" className="text-sm underline">
-            Sign in
-          </Link>
-          <Link href="/forgot-password" className="text-sm underline">
-            Forgot password?
-          </Link>
-          <ResendVerification email={email} />
+      <AuthLayout title="Check your email" subtitle="One more step before your clinic is ready.">
+        <div className="flex flex-col gap-5">
+          <p className="text-sm text-zinc-600">
+            If <span className="font-medium text-zinc-900">{email || "that address"}</span> is a new account, we&apos;ve
+            sent a verification email — follow the link to finish setting up your clinic. If you already have an
+            account, no new email was sent; sign in below or reset your password instead.
+          </p>
+          <div className="flex flex-col gap-3">
+            <ResendVerification email={email} />
+            <Link href="/sign-in" className="text-center text-sm font-medium text-indigo-600 hover:text-indigo-700">
+              Sign in
+            </Link>
+            <Link href="/forgot-password" className="text-center text-sm font-medium text-zinc-500 hover:text-zinc-800">
+              Forgot password?
+            </Link>
+          </div>
         </div>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <form
-      action={formAction}
-      className="mx-auto flex max-w-sm flex-col gap-4 p-8"
+    <AuthLayout
+      title="Your AI receptionist for every appointment"
+      subtitle="Answer patient enquiries and book real appointments — even when your team is busy."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/sign-in" className="font-medium text-indigo-600 hover:text-indigo-700">
+            Sign in
+          </Link>
+        </>
+      }
     >
-      <h1 className="text-xl font-semibold">Sign up</h1>
-      <label className="flex flex-col gap-1 text-sm">
-        Email
-        <input
+      <form action={formAction} className="flex flex-col gap-5">
+        <TextField
+          label="Email"
           type="email"
           name="email"
           required
           autoComplete="email"
+          autoFocus
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="rounded border px-3 py-2"
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Password
-        <input
-          type="password"
+        <PasswordField
+          label="Password"
           name="password"
           required
           minLength={8}
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-3 py-2"
+          helperText="At least 8 characters."
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Confirm password
-        <input
-          type="password"
+        <PasswordField
+          label="Confirm password"
           name="confirmPassword"
           required
           minLength={8}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="rounded border px-3 py-2"
+          error={passwordsMismatch ? "Passwords do not match." : undefined}
         />
-      </label>
-      {passwordsMismatch && (
-        <p role="alert" className="text-sm text-red-600">
-          Passwords do not match.
-        </p>
-      )}
-      {state?.ok === false && (
-        <p role="alert" className="text-sm text-red-600">
-          {state.reason === "invalid_input"
-            ? "Enter a valid email and matching passwords of at least 8 characters."
-            : "Unable to create your account. Please try again."}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={isPending || !password || !confirmPassword || passwordsMismatch}
-        className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-      >
-        {isPending ? "Creating account..." : "Create account"}
-      </button>
-      <p className="text-sm text-zinc-600">
-        Already have an account? <Link href="/sign-in" className="underline">Sign in</Link>
-      </p>
-    </form>
+
+        {state?.ok === false && (
+          <FormError>
+            {state.reason === "invalid_input"
+              ? "Enter a valid email and matching passwords of at least 8 characters."
+              : "Unable to create your account. Please try again."}
+          </FormError>
+        )}
+
+        <Button
+          type="submit"
+          variant="primary"
+          loading={isPending}
+          loadingText="Creating account…"
+          disabled={!password || !confirmPassword || passwordsMismatch}
+          className="w-full"
+        >
+          Create account
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
